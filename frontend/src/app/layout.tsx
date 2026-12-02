@@ -9,18 +9,18 @@ import { RecruiterWidget } from "@/components/RecruiterWidget";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Tejesh | Python Developer, Data Scientist & Data Analyst",
-  description: "I build intelligent systems, machine learning solutions, and scalable applications that solve real-world problems.",
-  keywords: ["Python Developer", "Data Scientist", "Data Analyst", "Machine Learning", "Python", "Next.js", "Portfolio"],
+  title: "Poola Tejesh | AI/ML Engineer · Generative AI · AI Systems",
+  description: "Poola Tejesh — AI/ML Engineer focused on Generative AI, retrieval systems, agentic workflows and practical intelligent products.",
+  keywords: ["Poola Tejesh", "AI/ML Engineer", "Generative AI", "RAG", "Agentic AI", "Machine Learning", "AI Systems", "Portfolio"],
   authors: [{ name: "Tejesh" }],
   openGraph: {
     type: "website",
     locale: "en_US",
     url: "https://tejesh.ai",
-    title: "Tejesh | Python Developer, Data Scientist & Data Analyst",
-    description: "I build intelligent systems, machine learning solutions, and scalable applications that solve real-world problems.",
-    siteName: "Tejesh Portfolio",
-    images: [{ url: "/Tejesh_photo.jpg", width: 800, height: 600, alt: "Tejesh - Data Scientist" }],
+    title: "Poola Tejesh | AI/ML Engineer · Generative AI · AI Systems",
+    description: "AI/ML Engineer focused on Generative AI, retrieval systems, agentic workflows and practical intelligent products.",
+    siteName: "Poola Tejesh — Engineering Journey",
+    images: [{ url: "/Tejesh_photo.jpg", width: 800, height: 600, alt: "Poola Tejesh — AI/ML Engineer" }],
   },
   twitter: {
     card: "summary_large_image",
