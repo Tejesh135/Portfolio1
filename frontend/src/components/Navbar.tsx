@@ -5,11 +5,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import clsx from "clsx";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
 
 import { useScroll, useSpring } from "framer-motion";
 
 export function Navbar() {
+  const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isRecruiterMode = useStore((state) => state.isRecruiterMode);
@@ -50,6 +52,8 @@ export function Navbar() {
     { name: "Interview", href: "/interview" },
     { name: "Contact", href: "/#contact" },
   ];
+
+  if (pathname === "/") return null;
 
   return (
     <>
