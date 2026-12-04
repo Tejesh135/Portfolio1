@@ -491,3 +491,81 @@ body.portfolio-v2-active .recruiter-widget-panel{
   .ptv2-root .stat small{text-align:right}
   .ptv2-root .social-cards{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Final motion polish: one swipe = one calm, directional 3D page turn. */
+.ptv2-root .viewport{
+  touch-action:pan-y pinch-zoom;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+.ptv2-root .track{
+  transition:transform 980ms cubic-bezier(.22,.78,.18,1);
+}
+.ptv2-root .panel{
+  will-change:transform,opacity,filter;
+  transition:
+    transform 980ms cubic-bezier(.22,.78,.18,1),
+    opacity 820ms ease,
+    filter 820ms ease;
+}
+.ptv2-root .panel.entering-forward{
+  transform:translateZ(-150px) rotateY(17deg) scale(.91);
+  opacity:.18;
+  filter:blur(1.5px) saturate(.8);
+}
+.ptv2-root .panel.entering-backward{
+  transform:translateZ(-150px) rotateY(-17deg) scale(.91);
+  opacity:.18;
+  filter:blur(1.5px) saturate(.8);
+}
+.ptv2-root .panel.leaving-forward{
+  transform:translateZ(-135px) rotateY(-15deg) scale(.92);
+  opacity:.16;
+  filter:blur(1.5px) saturate(.8);
+}
+.ptv2-root .panel.leaving-backward{
+  transform:translateZ(-135px) rotateY(15deg) scale(.92);
+  opacity:.16;
+  filter:blur(1.5px) saturate(.8);
+}
+.ptv2-root .panel.active{
+  backface-visibility:hidden;
+}
+@media(max-width:900px){
+  .ptv2-root .track{
+    transition:transform 900ms cubic-bezier(.22,.78,.18,1);
+  }
+  .ptv2-root .panel{
+    transition:
+      transform 900ms cubic-bezier(.22,.78,.18,1),
+      opacity 760ms ease,
+      filter 760ms ease;
+  }
+  .ptv2-root .panel.entering-forward{
+    transform:translateZ(-90px) rotateY(10deg) scale(.95);
+    opacity:.24;
+    filter:blur(.6px);
+  }
+  .ptv2-root .panel.entering-backward{
+    transform:translateZ(-90px) rotateY(-10deg) scale(.95);
+    opacity:.24;
+    filter:blur(.6px);
+  }
+  .ptv2-root .panel.leaving-forward{
+    transform:translateZ(-80px) rotateY(-9deg) scale(.96);
+    opacity:.2;
+    filter:blur(.6px);
+  }
+  .ptv2-root .panel.leaving-backward{
+    transform:translateZ(-80px) rotateY(9deg) scale(.96);
+    opacity:.2;
+    filter:blur(.6px);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .ptv2-root .track,.ptv2-root .panel{
+    transition-duration:.01ms!important;
+    will-change:auto;
+  }
+}
