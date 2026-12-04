@@ -183,7 +183,7 @@ export function AIAssistantWidget() {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => setIsOpen(true)}
-            className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-blue-600 shadow-[0_0_30px_rgba(37,99,235,0.5)] flex items-center justify-center z-50 group hover:shadow-[0_0_40px_rgba(37,99,235,0.8)] transition-all"
+            className="ai-assistant-trigger fixed bottom-6 right-6 w-14 h-14 rounded-full bg-blue-600 shadow-[0_0_30px_rgba(37,99,235,0.5)] flex items-center justify-center z-50 group hover:shadow-[0_0_40px_rgba(37,99,235,0.8)] transition-all"
           >
             <div className="absolute inset-0 bg-blue-400 rounded-full animate-ping opacity-20" />
             <Sparkles className="text-white w-6 h-6 group-hover:rotate-12 transition-transform" />
@@ -199,7 +199,7 @@ export function AIAssistantWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 50, scale: 0.9 }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed bottom-6 right-6 w-full max-w-[380px] h-[600px] max-h-[80vh] bg-black border border-white/10 rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden"
+            className="ai-assistant-panel fixed bottom-6 right-6 w-full max-w-[380px] h-[600px] max-h-[80vh] bg-black border border-white/10 rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="p-4 border-b border-white/10 bg-white/5 flex items-center justify-between">
