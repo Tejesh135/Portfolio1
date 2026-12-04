@@ -569,3 +569,9 @@ body.portfolio-v2-active .recruiter-widget-panel{
     will-change:auto;
   }
 }
+
+/* Touch gesture policy belongs on the scrolling panel as well as its viewport. */
+.ptv2-root .panel{
+  touch-action:pan-y pinch-zoom;
+  overscroll-behavior-y:contain;
+}
