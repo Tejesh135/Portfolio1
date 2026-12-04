@@ -9,6 +9,7 @@ export function PortfolioExperience() {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    document.body.classList.add('portfolio-v2-active');
     const byId = <T extends HTMLElement = HTMLElement,>(id: string): T => {
       const element = root.querySelector<T>(`#${CSS.escape(id)}`);
       if (!element) throw new Error(`Portfolio V2 is missing required element #${id}`);
@@ -198,6 +199,7 @@ const unsubscribeRecruiter=useStore.subscribe(syncRecruiterButton);cleanups.push
       cleanups.forEach((cleanup) => cleanup());
       activeTimers.forEach((id) => window.clearTimeout(id));
       activeTimers.clear();
+      document.body.classList.remove('portfolio-v2-active');
     };
   }, []);
 
