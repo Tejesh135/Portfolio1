@@ -41,14 +41,51 @@ export function PortfolioExperience() {
       cleanups.push(() => target.removeEventListener(event, listener, options));
     };
     
-const intro=byId('intro'),site=byId('site'),track=byId('track'),panels=[...qsa('.panel')],nav=[...qsa('.nav-btn[data-go]')];let current=0,entered=false,introTimers: number[]=[],introStarted=false;
+const intro=byId('intro'),site=byId('site'),track=byId('track'),panels=[...qsa('.panel')],nav=[...qsa('.nav-btn[data-go]')];let current=0,entered=false,introTimers: number[]=[],introStarted=false,navigationLocked=false,navigationReleaseTimer:number|null=null;
 const introStages=[...qsa('.intro-stage')];
 function clearIntroTimers(){introTimers.forEach(clearTimeout);introTimers=[];}
 function showIntroStage(index: number){introStages.forEach((stage,n)=>stage.classList.toggle('active',n===index));byId<HTMLElement>('introProgress').style.width=`${((index+1)/3)*100}%`;}
 function enter(){if(entered)return;entered=true;clearIntroTimers();intro.classList.add('off');site.classList.add('ready');later(()=>intro.classList.add('hidden'),1450)}
 function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),1550));introTimers.push(later(()=>showIntroStage(2),3650));introTimers.push(later(()=>{if(!entered)enter()},5900));}
 listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
-function go(i: number){i=Math.max(0,Math.min(panels.length-1,i));if(i===current)return;const previous=current,direction=i>previous?'forward':'backward',oldPanel=panels[previous],nextPanel=panels[i];nextPanel.scrollTop=0;oldPanel.classList.remove('active','entering-forward','entering-backward');oldPanel.classList.add(`leaving-${direction}`);nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');nextPanel.classList.add(`entering-${direction}`);current=i;track.style.transform=`translate3d(${-i*100}vw,0,0)`;requestAnimationFrame(()=>requestAnimationFrame(()=>{nextPanel.classList.add('active');nextPanel.classList.remove(`entering-${direction}`)}));later(()=>{oldPanel.classList.remove('leaving-forward','leaving-backward');panels.forEach((p,n)=>{p.setAttribute('aria-hidden',String(n!==i))})},1180);panels.forEach((p,n)=>{if(n!==previous&&n!==i){p.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');p.setAttribute('aria-hidden','true')}});nav.forEach((b,n)=>b.classList.toggle('active',n===i));byId<HTMLElement>('counter').textContent=`${String(i+1).padStart(2,'0')} / 07`;byId<HTMLElement>('progressFill').style.width=`${((i+1)/7)*100}%`;byId<HTMLElement>('sectionLabel').textContent=(panels[i].dataset.title ?? '').toUpperCase();byId<HTMLButtonElement>('prevBtn').disabled=i===0;byId<HTMLButtonElement>('nextBtn').disabled=i===6;}
+function go(i: number){
+  const nextIndex=Math.max(0,Math.min(panels.length-1,i));
+  if(nextIndex===current||navigationLocked)return;
+  navigationLocked=true;
+  if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
+  const previous=current;
+  const direction=nextIndex>previous?'forward':'backward';
+  const oldPanel=panels[previous];
+  const nextPanel=panels[nextIndex];
+  oldPanel.classList.remove('active','entering-forward','entering-backward');
+  oldPanel.classList.add(`leaving-${direction}`);
+  nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');
+  nextPanel.classList.add(`entering-${direction}`);
+  current=nextIndex;
+  track.style.transform=`translate3d(${-nextIndex*100}vw,0,0)`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    nextPanel.classList.add('active');
+    nextPanel.classList.remove(`entering-${direction}`);
+  }));
+  navigationReleaseTimer=later(()=>{
+    navigationLocked=false;
+    navigationReleaseTimer=null;
+    oldPanel.classList.remove('leaving-forward','leaving-backward');
+    panels.forEach((panel,index)=>panel.setAttribute('aria-hidden',String(index!==nextIndex)));
+  },980);
+  panels.forEach((panel,index)=>{
+    if(index!==previous&&index!==nextIndex){
+      panel.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');
+      panel.setAttribute('aria-hidden','true');
+    }
+  });
+  nav.forEach((button,index)=>button.classList.toggle('active',index===nextIndex));
+  byId<HTMLElement>('counter').textContent=`${String(nextIndex+1).padStart(2,'0')} / 07`;
+  byId<HTMLElement>('progressFill').style.width=`${((nextIndex+1)/7)*100}%`;
+  byId<HTMLElement>('sectionLabel').textContent=(panels[nextIndex].dataset.title ?? '').toUpperCase();
+  byId<HTMLButtonElement>('prevBtn').disabled=nextIndex===0;
+  byId<HTMLButtonElement>('nextBtn').disabled=nextIndex===6;
+}
 nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
 listen<KeyboardEvent>(window,'keydown',e=>{if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return}const target=e.target as HTMLElement|null;if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();go(current+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1)}});
 let wheelLock=false;
@@ -80,7 +117,47 @@ listen<WheelEvent>(byId('viewport'),'wheel',e=>{
     later(()=>wheelLock=false,1120);
   }
 },{passive:false});
-let touchX=0,touchY=0;const vp=byId('viewport');listen<TouchEvent>(vp,'touchstart',e=>{touchX=e.changedTouches[0].screenX;touchY=e.changedTouches[0].screenY},{passive:true});listen<TouchEvent>(vp,'touchend',e=>{let dx=e.changedTouches[0].screenX-touchX,dy=e.changedTouches[0].screenY-touchY;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy))go(current+(dx<0?1:-1))},{passive:true});
+const vp=byId('viewport');
+let touchStartX=0,touchStartY=0,touchStartTime=0,touchAxis:'horizontal'|'vertical'|null=null,touchIsInteractive=false;
+const swipeIgnoredTargets='a,button,input,textarea,select,label,[role="button"],[contenteditable="true"],#modal';
+listen<TouchEvent>(vp,'touchstart',event=>{
+  const touch=event.changedTouches[0];
+  if(!touch)return;
+  touchStartX=touch.clientX;
+  touchStartY=touch.clientY;
+  touchStartTime=performance.now();
+  touchAxis=null;
+  touchIsInteractive=event.target instanceof Element&&Boolean(event.target.closest(swipeIgnoredTargets));
+},{passive:true});
+listen<TouchEvent>(vp,'touchmove',event=>{
+  if(touchIsInteractive)return;
+  const touch=event.changedTouches[0];
+  if(!touch)return;
+  const dx=touch.clientX-touchStartX;
+  const dy=touch.clientY-touchStartY;
+  if(!touchAxis&&Math.max(Math.abs(dx),Math.abs(dy))>12){
+    touchAxis=Math.abs(dx)>Math.abs(dy)*1.18?'horizontal':'vertical';
+  }
+  if(touchAxis==='horizontal'&&event.cancelable)event.preventDefault();
+},{passive:false});
+listen<TouchEvent>(vp,'touchend',event=>{
+  if(touchIsInteractive||touchAxis!=='horizontal')return;
+  const touch=event.changedTouches[0];
+  if(!touch)return;
+  const dx=touch.clientX-touchStartX;
+  const duration=Math.max(1,performance.now()-touchStartTime);
+  const distance=Math.abs(dx);
+  const velocity=distance/duration;
+  const threshold=Math.min(112,Math.max(54,vp.clientWidth*.14));
+  if(distance>=threshold||(distance>=28&&velocity>=.42)){
+    go(current+(dx<0?1:-1));
+  }
+  touchAxis=null;
+},{passive:true});
+listen<TouchEvent>(vp,'touchcancel',()=>{
+  touchAxis=null;
+  touchIsInteractive=false;
+},{passive:true});
 // Project details
 type ProjectDetail = { n:string; title:string; intro:string; problem:string; approach:string; stack:string; details:string[]; future:string; link:string; note:string };
 const projects: Record<string, ProjectDetail> = {
@@ -199,6 +276,7 @@ const unsubscribeRecruiter=useStore.subscribe(syncRecruiterButton);cleanups.push
       cleanups.forEach((cleanup) => cleanup());
       activeTimers.forEach((id) => window.clearTimeout(id));
       activeTimers.clear();
+      if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
       document.body.classList.remove('portfolio-v2-active');
     };
   }, []);
