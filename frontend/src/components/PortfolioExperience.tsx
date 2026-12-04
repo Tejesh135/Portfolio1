@@ -14,13 +14,13 @@ export function PortfolioExperience() {
       if (!element) throw new Error(`Portfolio V2 is missing required element #${id}`);
       return element;
     };
-    const qs = <T extends Element = HTMLElement,>(selector: string): T => {
+    const qs = <T extends HTMLElement = HTMLElement,>(selector: string): T => {
       const element = root.querySelector<T>(selector);
       if (!element) throw new Error(`Portfolio V2 is missing required selector: ${selector}`);
       return element;
     };
-    const qsa = <T extends Element = HTMLElement,>(selector: string): T[] =>
-      Array.from(root.querySelectorAll(selector)) as T[];
+    const qsa = <T extends HTMLElement = HTMLElement,>(selector: string): T[] =>
+      Array.from(root.querySelectorAll<T>(selector));
     const cleanups: Array<() => void> = [];
     const activeTimers = new Set<number>();
     const later = (fn: () => void, delay: number) => {
