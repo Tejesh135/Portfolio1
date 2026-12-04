@@ -212,3 +212,282 @@ html {
 @media(max-width:900px){.ptv2-root .header-tools{gap:3px}.ptv2-root .utility-link{padding:7px 8px;font-size:8px}}
 @media(max-width:600px){.ptv2-root .header-tools{gap:2px}.ptv2-root .utility-link{padding:7px 6px;font-size:8px}.ptv2-root .utility-label{display:none}.ptv2-root .brand{font-size:10px;letter-spacing:.12em}.ptv2-root .brand-mark{width:23px;height:23px}}
 @media(max-width:360px){.ptv2-root .topbar{padding-left:12px;padding-right:12px}.ptv2-root .brand{gap:6px}.ptv2-root .utility-link{padding:6px 5px}}
+
+
+/* V2 responsive and readable-panel pass */
+.ptv2-root .panel{
+  align-items:safe center;
+  overflow-x:hidden;
+  overscroll-behavior-y:contain;
+  scroll-padding-top:18px;
+  scroll-padding-bottom:82px;
+  -webkit-overflow-scrolling:touch;
+}
+.ptv2-root .panel-inner{min-width:0}
+.ptv2-root .section-head{min-width:0;flex-wrap:wrap;row-gap:12px}
+.ptv2-root .cert-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.ptv2-root .cert{
+  display:grid;
+  grid-template-columns:58px minmax(0,1fr);
+  grid-template-rows:auto 1fr auto;
+  align-items:center;
+  column-gap:14px;
+  row-gap:3px;
+  min-width:0;
+  min-height:150px;
+  padding:17px;
+}
+.ptv2-root .cert-badge{
+  grid-column:1;
+  grid-row:1 / span 3;
+  width:58px;
+  height:58px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:5px;
+  border:1px solid #ddcbbb;
+  border-radius:10px;
+  background:#fff;
+  overflow:hidden;
+}
+.ptv2-root .cert-badge img{display:block;width:100%;height:100%;object-fit:contain}
+.ptv2-root .cert .issuer{grid-column:2;grid-row:1;line-height:1.4}
+.ptv2-root .cert strong{grid-column:2;grid-row:2;font-size:clamp(16px,1.45vw,20px);line-height:1.18;margin:5px 0}
+.ptv2-root .cert small{grid-column:2;grid-row:3;margin:2px 0 0;line-height:1.45}
+.ptv2-root .credential-learning{
+  display:flex;
+  align-items:flex-start;
+  gap:14px;
+  margin-top:16px;
+  padding:17px 19px;
+  border:1px solid #d4c1ae;
+  border-radius:14px;
+  background:#e9ddd0;
+}
+.ptv2-root .credential-learning .status{flex:none}
+.ptv2-root .credential-learning strong{display:block;font:19px var(--serif);color:var(--ink);margin:0 0 4px}
+.ptv2-root .credential-learning p{font-size:12px;line-height:1.55;color:var(--muted);margin:0}
+.ptv2-root .credential-modal-head{display:flex;align-items:center;gap:14px;margin:4px 0 18px;padding:0 44px 16px 0;border-bottom:1px solid #ddcaba}
+.ptv2-root .credential-modal-badge{width:58px;height:58px;object-fit:contain;padding:5px;border:1px solid #d9c5b2;border-radius:9px;background:#fff;flex:none}
+.ptv2-root .credential-issuer,.ptv2-root .credential-year{display:block;font:9px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--wine);line-height:1.6}
+.ptv2-root .credential-year{color:var(--muted)}
+.ptv2-root .credential-proof{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  margin-top:18px;
+  padding:12px;
+  border:1px solid #dac8b7;
+  border-radius:12px;
+  background:#e9dfd5;
+}
+.ptv2-root .credential-proof img{
+  display:block;
+  width:100%;
+  max-height:min(48vh,440px);
+  object-fit:contain;
+  background:#fff;
+  border:1px solid #d4c5b8;
+  border-radius:4px;
+}
+.ptv2-root .credential-proof-link{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:40px;
+  padding:9px 15px;
+  border-radius:99px;
+  background:var(--wine);
+  color:#fff7ef;
+  font:9px var(--mono);
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+.ptv2-root .credential-proof-badge{flex-direction:row;align-items:center;justify-content:flex-start}
+.ptv2-root .credential-proof-badge img{width:112px;height:112px;flex:none;padding:9px}
+.ptv2-root .credential-proof-badge strong{font:20px var(--serif);color:var(--ink)}
+.ptv2-root .credential-proof-badge p{margin:5px 0 0;font-size:12px}
+.ptv2-root .project-feature,.ptv2-root .story-note{min-width:0}
+.ptv2-root .bottom-ui{padding-left:clamp(12px,3vw,64px);padding-right:clamp(12px,3vw,64px)}
+.ptv2-root .progress-wrap{min-width:0}
+.ptv2-root .progress-track{flex:none}
+
+/* Keep global assistant tools clear of the V2 fixed bottom controls. */
+body.portfolio-v2-active .ai-assistant-trigger{display:none!important}
+body.portfolio-v2-active .ai-assistant-panel{
+  right:12px!important;
+  bottom:66px!important;
+  width:min(380px,calc(100vw - 24px))!important;
+  max-height:calc(100dvh - 84px)!important;
+}
+body.portfolio-v2-active .recruiter-widget-panel{
+  top:138px!important;
+  left:12px!important;
+  width:min(350px,calc(100vw - 24px))!important;
+  max-height:calc(100dvh - 154px)!important;
+  z-index:120!important;
+}
+
+@media(max-width:1200px){
+  .ptv2-root .top-meta{display:none}
+  .ptv2-root .topbar{gap:12px}
+  .ptv2-root .header-tools{gap:2px}
+  .ptv2-root .utility-link{padding:7px 7px}
+}
+@media(max-width:900px){
+  .ptv2-root .topbar{padding:0 16px}
+  .ptv2-root .mainnav{
+    justify-content:flex-start;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+  }
+  .ptv2-root .mainnav::-webkit-scrollbar{display:none}
+  .ptv2-root .mainnav .nav-btn{flex:none;scroll-snap-align:start}
+  .ptv2-root .panel{
+    align-items:flex-start;
+    padding:28px 26px 88px;
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+  .ptv2-root .panel-inner{margin:0 auto;padding:4px 0 12px}
+  .ptv2-root .hero-grid,.ptv2-root .story-layout,.ptv2-root .project-layout,.ptv2-root .social-layout,.ptv2-root .contact-layout{
+    grid-template-columns:minmax(0,1fr);
+    gap:24px;
+  }
+  .ptv2-root .hero-art{width:100%;height:300px;min-height:260px}
+  .ptv2-root .story-note{transform:none;padding:24px}
+  .ptv2-root .skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ptv2-root .cert-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ptv2-root .project-feature{transform:none;min-height:0}
+  .ptv2-root .future-vision{grid-template-columns:1fr}
+  .ptv2-root .section-head{align-items:flex-start}
+  body.portfolio-v2-active .recruiter-widget-panel{
+    top:112px!important;
+    max-height:calc(100dvh - 126px)!important;
+  }
+}
+@media(max-width:600px){
+  .ptv2-root .topbar{
+    height:58px;
+    flex:0 0 58px;
+    padding:0 11px;
+    gap:7px;
+  }
+  .ptv2-root .brand{gap:7px;font-size:9px;letter-spacing:.11em;white-space:nowrap}
+  .ptv2-root .brand-mark{width:24px;height:24px;font-size:11px}
+  .ptv2-root .header-tools{gap:1px;flex:0 0 auto}
+  .ptv2-root .utility-link{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:25px;
+    min-height:32px;
+    padding:5px 4px;
+    font-size:8px;
+  }
+  .ptv2-root .utility-label{display:none}
+  .ptv2-root .mainnav{
+    height:47px;
+    flex:0 0 47px;
+    justify-content:flex-start;
+    gap:2px;
+    padding:0 9px;
+  }
+  .ptv2-root .mainnav .nav-btn{padding:8px 10px;font-size:8px;letter-spacing:.04em}
+  .ptv2-root .panel{padding:22px 17px 92px}
+  .ptv2-root .panel-inner{width:100%;max-width:100%}
+  .ptv2-root .section-head{margin-bottom:20px;gap:8px}
+  .ptv2-root .section-head .mono{font-size:8px}
+  .ptv2-root .section-title{font-size:clamp(38px,11vw,58px);line-height:.98}
+  .ptv2-root .display{font-size:clamp(48px,13vw,64px);line-height:.94}
+  .ptv2-root .hero-name{font-size:clamp(60px,17vw,82px)}
+  .ptv2-root .hero-art{height:245px;min-height:220px}
+  .ptv2-root .ai-core{width:138px;height:124px}
+  .ptv2-root .ai-core strong{font-size:48px}
+  .ptv2-root .orbital{width:min(68vw,250px);height:min(68vw,250px)}
+  .ptv2-root .orbital.o2{width:min(52vw,190px);height:min(52vw,190px)}
+  .ptv2-root .float-card{font-size:8px;padding:8px 9px}
+  .ptv2-root .float-card b{font-size:14px}
+  .ptv2-root .story-layout,.ptv2-root .project-layout,.ptv2-root .social-layout,.ptv2-root .contact-layout{gap:18px}
+  .ptv2-root .timeline{padding-left:22px;gap:19px}
+  .ptv2-root .time-item h3{font-size:20px}
+  .ptv2-root .time-item p,.ptv2-root .story-note p{font-size:12px}
+  .ptv2-root .story-note{padding:19px}
+  .ptv2-root .story-note .quote{font-size:clamp(23px,7vw,31px)}
+  .ptv2-root .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ptv2-root .stat b{font-size:21px}
+  .ptv2-root .stat small{font-size:7px;letter-spacing:.04em}
+  .ptv2-root .skill-grid{grid-template-columns:minmax(0,1fr)}
+  .ptv2-root .skill-card{min-height:0;padding:17px}
+  .ptv2-root .skill-card h3{font-size:21px}
+  .ptv2-root .cert-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  .ptv2-root .cert{min-height:116px;padding:13px;grid-template-columns:48px minmax(0,1fr);column-gap:11px}
+  .ptv2-root .cert-badge{width:48px;height:48px}
+  .ptv2-root .cert strong{font-size:17px;line-height:1.18}
+  .ptv2-root .cert small{font-size:8px}
+  .ptv2-root .credential-learning{gap:10px;padding:13px;flex-direction:column}
+  .ptv2-root .credential-learning strong{font-size:18px}
+  .ptv2-root .project-layout{gap:13px}
+  .ptv2-root .project-list{gap:7px}
+  .ptv2-root .project-row{padding:12px 13px}
+  .ptv2-root .project-row strong{font-size:18px}
+  .ptv2-root .project-feature{padding:20px;border-radius:16px}
+  .ptv2-root .metric-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:18px}
+  .ptv2-root .metric{padding:8px}
+  .ptv2-root .metric b{font-size:21px}
+  .ptv2-root .metric small{font-size:7px;line-height:1.35}
+  .ptv2-root .social-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ptv2-root .social-card{min-height:106px;padding:13px}
+  .ptv2-root .contact-card{padding:17px;border-radius:15px}
+  .ptv2-root .actions{gap:8px}
+  .ptv2-root .btn{padding:12px 14px;font-size:9px}
+  .ptv2-root .bottom-ui{height:48px;flex:0 0 48px;padding:0 10px}
+  .ptv2-root .progress-wrap{gap:8px;font-size:8px}
+  .ptv2-root .progress-track{width:52px}
+  .ptv2-root #sectionLabel{display:none}
+  .ptv2-root .controls{gap:5px}
+  .ptv2-root .circle-btn{width:30px;height:30px}
+  .ptv2-root #modal{padding:9px}
+  .ptv2-root .modal-box{
+    width:100%;
+    max-height:calc(100dvh - 18px);
+    padding:22px 16px 18px;
+    border-radius:15px;
+  }
+  .ptv2-root .modal-box h2{font-size:clamp(28px,8vw,38px);line-height:1.05;margin:16px 34px 12px 0}
+  .ptv2-root .modal-box h3{font-size:20px;margin:18px 0 7px}
+  .ptv2-root .modal-box p{font-size:12px}
+  .ptv2-root .credential-modal-head{gap:10px}
+  .ptv2-root .credential-modal-badge{width:48px;height:48px}
+  .ptv2-root .credential-proof{padding:8px}
+  .ptv2-root .credential-proof img{max-height:42dvh}
+  .ptv2-root .credential-proof-badge img{width:82px;height:82px}
+  .ptv2-root .credential-proof-badge strong{font-size:17px}
+  .ptv2-root .hero-tv{width:90vw;height:300px;min-height:250px;padding:12px}
+  .ptv2-root .tv-screen{inset:14px 27px 14px 14px;border-width:4px}
+  .ptv2-root .welcome-message strong{font-size:70px}
+  .ptv2-root .stage-caption{bottom:76px;max-width:80%;font-size:8px;line-height:1.7}
+  .ptv2-root .enter-portfolio{bottom:20px;right:18px;padding:10px 13px;font-size:8px}
+  .ptv2-root .skip-intro{top:16px;right:16px;font-size:8px}
+  body.portfolio-v2-active .ai-assistant-panel{right:8px!important;bottom:58px!important;width:calc(100vw - 16px)!important;max-height:calc(100dvh - 70px)!important}
+}
+@media(max-width:380px){
+  .ptv2-root .topbar{padding:0 8px;gap:4px}
+  .ptv2-root .brand{gap:5px;font-size:8px}
+  .ptv2-root .brand-mark{width:21px;height:21px}
+  .ptv2-root .utility-link{min-width:22px;padding:4px 3px}
+  .ptv2-root .metric-row{grid-template-columns:minmax(0,1fr)}
+  .ptv2-root .metric{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ptv2-root .metric small{text-align:right;font-size:8px}
+  .ptv2-root .stats{grid-template-columns:1fr;gap:8px}
+  .ptv2-root .stat{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .ptv2-root .stat small{text-align:right}
+  .ptv2-root .social-cards{grid-template-columns:minmax(0,1fr)}
+}
