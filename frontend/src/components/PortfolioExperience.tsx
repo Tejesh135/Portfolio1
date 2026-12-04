@@ -47,10 +47,38 @@ function showIntroStage(index: number){introStages.forEach((stage,n)=>stage.clas
 function enter(){if(entered)return;entered=true;clearIntroTimers();intro.classList.add('off');site.classList.add('ready');later(()=>intro.classList.add('hidden'),1450)}
 function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),1550));introTimers.push(later(()=>showIntroStage(2),3650));introTimers.push(later(()=>{if(!entered)enter()},5900));}
 listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
-function go(i: number){i=Math.max(0,Math.min(panels.length-1,i));if(i===current)return;const previous=current,direction=i>previous?'forward':'backward',oldPanel=panels[previous],nextPanel=panels[i];oldPanel.classList.remove('active','entering-forward','entering-backward');oldPanel.classList.add(`leaving-${direction}`);nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');nextPanel.classList.add(`entering-${direction}`);current=i;track.style.transform=`translate3d(${-i*100}vw,0,0)`;requestAnimationFrame(()=>requestAnimationFrame(()=>{nextPanel.classList.add('active');nextPanel.classList.remove(`entering-${direction}`)}));later(()=>{oldPanel.classList.remove('leaving-forward','leaving-backward');panels.forEach((p,n)=>{p.setAttribute('aria-hidden',String(n!==i))})},1180);panels.forEach((p,n)=>{if(n!==previous&&n!==i){p.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');p.setAttribute('aria-hidden','true')}});nav.forEach((b,n)=>b.classList.toggle('active',n===i));byId<HTMLElement>('counter').textContent=`${String(i+1).padStart(2,'0')} / 07`;byId<HTMLElement>('progressFill').style.width=`${((i+1)/7)*100}%`;byId<HTMLElement>('sectionLabel').textContent=(panels[i].dataset.title ?? '').toUpperCase();byId<HTMLButtonElement>('prevBtn').disabled=i===0;byId<HTMLButtonElement>('nextBtn').disabled=i===6;}
+function go(i: number){i=Math.max(0,Math.min(panels.length-1,i));if(i===current)return;const previous=current,direction=i>previous?'forward':'backward',oldPanel=panels[previous],nextPanel=panels[i];nextPanel.scrollTop=0;oldPanel.classList.remove('active','entering-forward','entering-backward');oldPanel.classList.add(`leaving-${direction}`);nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');nextPanel.classList.add(`entering-${direction}`);current=i;track.style.transform=`translate3d(${-i*100}vw,0,0)`;requestAnimationFrame(()=>requestAnimationFrame(()=>{nextPanel.classList.add('active');nextPanel.classList.remove(`entering-${direction}`)}));later(()=>{oldPanel.classList.remove('leaving-forward','leaving-backward');panels.forEach((p,n)=>{p.setAttribute('aria-hidden',String(n!==i))})},1180);panels.forEach((p,n)=>{if(n!==previous&&n!==i){p.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');p.setAttribute('aria-hidden','true')}});nav.forEach((b,n)=>b.classList.toggle('active',n===i));byId<HTMLElement>('counter').textContent=`${String(i+1).padStart(2,'0')} / 07`;byId<HTMLElement>('progressFill').style.width=`${((i+1)/7)*100}%`;byId<HTMLElement>('sectionLabel').textContent=(panels[i].dataset.title ?? '').toUpperCase();byId<HTMLButtonElement>('prevBtn').disabled=i===0;byId<HTMLButtonElement>('nextBtn').disabled=i===6;}
 nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
 listen<KeyboardEvent>(window,'keydown',e=>{if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return}const target=e.target as HTMLElement|null;if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();go(current+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1)}});
-let wheelLock=false;listen<WheelEvent>(byId('viewport'),'wheel',e=>{if(window.innerWidth<=900)return;if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();if(wheelLock)return;wheelLock=true;go(current+(e.deltaY>0?1:-1));later(()=>wheelLock=false,1120)}else if(Math.abs(e.deltaX)>25){if(wheelLock)return;wheelLock=true;go(current+(e.deltaX>0?1:-1));later(()=>wheelLock=false,1120)}},{passive:false});
+let wheelLock=false;
+listen<WheelEvent>(byId('viewport'),'wheel',e=>{
+  if(window.innerWidth<=900)return;
+  const target=e.target as HTMLElement|null;
+  if(target?.closest('input,textarea,select,[contenteditable="true"],#modal'))return;
+  const activePanel=panels[current];
+  const vertical=Math.abs(e.deltaY)>=Math.abs(e.deltaX);
+  if(vertical&&Math.abs(e.deltaY)>0){
+    const hasVerticalOverflow=activePanel.scrollHeight>activePanel.clientHeight+2;
+    const atTop=activePanel.scrollTop<=1;
+    const atBottom=activePanel.scrollTop+activePanel.clientHeight>=activePanel.scrollHeight-2;
+    const movingDown=e.deltaY>0;
+    const panelCanContinue=hasVerticalOverflow&&((movingDown&&!atBottom)||(!movingDown&&!atTop));
+    if(panelCanContinue)return;
+    e.preventDefault();
+    if(wheelLock)return;
+    wheelLock=true;
+    go(current+(movingDown?1:-1));
+    later(()=>wheelLock=false,1120);
+    return;
+  }
+  if(Math.abs(e.deltaX)>25){
+    e.preventDefault();
+    if(wheelLock)return;
+    wheelLock=true;
+    go(current+(e.deltaX>0?1:-1));
+    later(()=>wheelLock=false,1120);
+  }
+},{passive:false});
 let touchX=0,touchY=0;const vp=byId('viewport');listen<TouchEvent>(vp,'touchstart',e=>{touchX=e.changedTouches[0].screenX;touchY=e.changedTouches[0].screenY},{passive:true});listen<TouchEvent>(vp,'touchend',e=>{let dx=e.changedTouches[0].screenX-touchX,dy=e.changedTouches[0].screenY-touchY;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy))go(current+(dx<0?1:-1))},{passive:true});
 // Project details
 type ProjectDetail = { n:string; title:string; intro:string; problem:string; approach:string; stack:string; details:string[]; future:string; link:string; note:string };
@@ -60,13 +88,103 @@ agents:{n:'02 / MULTI-AGENT ENGINEERING',title:'28-Agent AI Engineering Organisa
 rag:{n:'03 / AGENTIC AI',title:'Enterprise Agentic RAG Chatbot',intro:'An agentic retrieval-augmented generation project documented with retrieval, reranking, relevance grading and tool-calling patterns.',problem:'A conventional RAG system can retrieve weak or irrelevant passages. This project explores how an agent can evaluate evidence and decide whether it should use tools or retrieve again.',approach:'The documented README describes dense and sparse retrieval, Cohere reranking, ReAct tool calling and a corrective retrieval flow that grades document relevance.',stack:'Python · FastAPI · FAISS · BM25 · Cohere Reranker · Celery · Redis · Docker',details:['ReAct-style tool calling for dynamic tool use.','Corrective RAG / document relevance grading.','FastAPI backend with JWT and role-based access control.','Celery and Redis for background processing and semantic caching.','The README describes a 25-phase engineering evolution and Kubernetes deployment direction.'],future:'Add evaluation dashboards, retrieval ablations, latency and cost benchmarks, and deployment evidence.',link:'https://github.com/Tejesh135/RAG-Chatbot',note:'Metrics are not copied from SYNAPSE; each project should retain its own verified measurements.'},
 task:{n:'04 / FULL-STACK PRODUCT',title:'Team Task Manager',intro:'A collaborative project and task management application built with a React frontend, Node/Express backend and MongoDB.',problem:'Teams need a central place to organise projects, assign work, track status and understand activity without losing visibility across tasks.',approach:'Implemented authentication, role-based access, project and task workflows, search, pagination, comments, activity logs and analytics views.',stack:'React · Vite · Node.js · Express.js · MongoDB · JWT · Tailwind CSS · Zod',details:['Admin and Member permission levels.','Protected APIs and frontend routes with JWT authentication.','Project/task management, comments and activity tracking.','Paginated API endpoints with search and filtering.','Resume-reported outcomes include sub-200 ms query responses, 15+ bugs identified pre-deployment and 99.2% uptime.'],future:'Add richer audit trails, notifications, team-level analytics, automated test coverage and accessible collaboration workflows.',link:'https://github.com/Tejesh135/Full-Stack',note:'Performance and uptime figures are resume-reported.'},
 bert:{n:'05 / NLP & DEEP LEARNING',title:'BERT Sentiment Analysis',intro:'A BERT fine-tuning workflow for classifying Amazon review text as positive or negative.',problem:'Simple keyword-based sentiment methods can miss context. Transformer models can represent language with more contextual information.',approach:'The repository documents preprocessing Amazon review data in fastText format, fine-tuning BERT using PyTorch and Hugging Face Transformers, evaluating the model and supporting prediction.',stack:'Python · PyTorch · Hugging Face Transformers · BERT · NLP',details:['Preprocessing and training pipeline for review text.','Fine-tuning BERT for binary sentiment classification.','Model evaluation and real-time prediction flow.','Designed to be adapted for additional review datasets.'],future:'Explore multi-class sentiment, calibration, explainability, domain adaptation and monitored deployment.',link:'https://github.com/Tejesh135/Sentiment-Analysis-',note:'Do not add accuracy numbers unless supported by the repository evaluation.'}}
-const certs: Record<string, [string,string,string]> = {awsml:['AWS Certified Machine Learning Engineer – Associate','Amazon Web Services','Listed as earned in the uploaded resume. This validates applied knowledge in building, training, deploying and maintaining machine-learning solutions. Add the official badge and verification URL before publishing.'],awsaip:['AWS Certified AI Practitioner','Amazon Web Services','Listed as earned in the uploaded resume. It represents foundational understanding of AI, ML and generative AI concepts and responsible AI considerations.'],awscp:['AWS Certified Cloud Practitioner','Amazon Web Services','Listed as earned in the uploaded resume. It provides a foundation in cloud concepts, AWS services, security and cloud economics.'],azure:['Azure AI Apps and Agents Developer Associate','Microsoft','Listed as earned in the uploaded resume. Connect this credential to your interest in building AI applications and agent-based experiences.'],sapgen:['SAP Generative AI','SAP','Previously listed in your profile. Verify the exact official credential title, issuer and badge URL before marking it as an earned certification.'],sapana:['SAP Data Analyst – SAP Analytics Cloud','SAP','Previously listed in your profile. Add the precise title and credential verification link before publication.'],google:['Google Data Analytics','Google','Previously listed as a certificate/programme. Add the official completion record and exact credential title.'],iabac:['Data Science Foundation','IABAC','Previously listed as a foundation credential. Add the issuing record and verification details.'],dp800:['DP-800 — SQL AI Engineer preparation','Microsoft','Currently in progress. Planned exam date: December 31, 2026. This is a learning goal, not an earned certification.']};
+type Credential = {
+  title: string;
+  issuer: string;
+  year: string;
+  description: string;
+  badge: string;
+  certificate: string | null;
+};
+const certs: Record<string, Credential> = {
+  awsml: {
+    title: "AWS Certified Machine Learning Engineer – Associate",
+    issuer: "Amazon Web Services",
+    year: "2025",
+    description: "Validation of expertise in building, training, tuning, and deploying machine learning models on AWS for complex business use cases.",
+    badge: "/badges/aws-certified-machine-learning-engineer-associate.png",
+    certificate: "/certificates/aws-ml.png"
+  },
+  awsaip: {
+    title: "AWS Certified AI Practitioner",
+    issuer: "Amazon Web Services",
+    year: "2025",
+    description: "Proof of foundational understanding of artificial intelligence, machine learning concepts, and associated generative AI technologies on AWS.",
+    badge: "/badges/aws-certified-ai-practitioner.png",
+    certificate: "/certificates/aws-ai.png"
+  },
+  awscp: {
+    title: "AWS Certified Cloud Practitioner",
+    issuer: "Amazon Web Services",
+    year: "2025",
+    description: "Core cloud computing concepts, AWS services, security, architecture, pricing, and support models.",
+    badge: "/badges/aws-certified-cloud-practitioner.png",
+    certificate: "/certificates/aws-cloud.png"
+  },
+  sapgen: {
+    title: "SAP Certified - SAP Generative AI Developer",
+    issuer: "SAP",
+    year: "2026",
+    description: "Professional certification focused on developing Generative AI solutions using SAP technologies, with an emphasis on foundation models, AI capabilities, and enterprise-focused Generative AI development.",
+    badge: "/badges/sap-gen-ai-developer.png",
+    certificate: "/certificates/sap-gen-ai-developer.jpg"
+  },
+  azure: {
+    title: "Microsoft Certified: Azure AI Apps and Agents Developer Associate",
+    issuer: "Microsoft",
+    year: "2026",
+    description: "Professional certification validating skills in designing, building, and deploying AI solutions on Microsoft Azure, with an emphasis on creating intelligent agents, natural language processing, and integrating Azure OpenAI services.",
+    badge: "/badges/microsoft.svg",
+    certificate: "/certificates/microsoft-azure-ai.jpg"
+  },
+  iabac: {
+    title: "Data Science Foundation - IABAC",
+    issuer: "IABAC",
+    year: "2026",
+    description: "Foundation certification covering core Data Science concepts including data analysis, statistical thinking, machine learning fundamentals, and transforming data into meaningful insights.",
+    badge: "/badges/iabac.png",
+    certificate: "/certificates/iabac-data-science.jpg"
+  },
+  google: {
+    title: "Google Data Analytics Professional",
+    issuer: "Google",
+    year: "2026",
+    description: "Professional credential covering data cleaning, analysis, visualization, and programming with R and SQL for business intelligence.",
+    badge: "/badges/google-data-analytics-professional-certificate-v-3.png",
+    certificate: "/certificates/google-data-analytics.jpg"
+  },
+  sapana: {
+    title: "SAP Certified Data Analyst",
+    issuer: "SAP",
+    year: "2026",
+    description: "Validation of skills in business intelligence, data modeling, predictive analytics, and dashboard design using SAP Analytics Cloud.",
+    badge: "/badges/sap-certified-data-analyst-sap-analytics-cloud.png",
+    certificate: "/certificates/sap-data-analyst.jpg"
+  },
+  pearson: {
+    title: "Pearson MePro Level 10 Expert",
+    issuer: "Pearson",
+    year: "2024",
+    description: "High-level English language proficiency credential validating advanced communication skills for global business environments.",
+    badge: "/badges/pearson-mepro-level-10-expert.png",
+    certificate: null
+  }
+};
 function openModal(meta: string, title: string, html: string){byId('modalMeta').textContent=meta;byId('modalTitle').textContent=title;byId('modalBody').innerHTML=html;byId('modal').classList.add('show');byId('modalClose').focus()}
 function closeModal(){byId('modal').classList.remove('show')};byId('modalClose').onclick=closeModal;listen<MouseEvent>(byId('modal'),'click',e=>{if((e.target as HTMLElement|null)?.id==='modal')closeModal()});
 qsa('[data-open]').forEach(b=>listen(b,'click',()=>{let key=b.dataset.open;if(key==='introStory'){openModal('WHY I CHOSE THIS FIELD','Curiosity, then engineering',`<p>I chose AI and Machine Learning because they combine analytical thinking with the ability to build things that can learn, adapt and help people make better decisions.</p><h3>What keeps me interested</h3><p>Not only the model itself, but the full system around it: reliable data, retrieval quality, access control, deployment, monitoring and user experience.</p><h3>Where I want to go</h3><p>To become an AI Engineer capable of creating secure, production-grade intelligent systems and multi-agent applications.</p>`);return}if(!key)return;let p=projects[key];if(!p)return;openModal(p.n,p.title,`<p>${p.intro}</p><h3>Problem statement</h3><p>${p.problem}</p><h3>Why and how I approached it</h3><p>${p.approach}</p><h3>Technology</h3><p>${p.stack}</p><h3>Implementation & evidence</h3><ul>${p.details.map(x=>`<li>${x}</li>`).join('')}</ul><h3>Future direction</h3><p>${p.future}</p><p class="footer-note">${p.note}</p><a class="btn" style="display:inline-block;margin-top:10px" href="${p.link}" target="_blank" rel="noreferrer">Open repository ↗</a>`)}));
 function selectProject(key: string){let p=projects[key],keys=Object.keys(projects),i=keys.indexOf(key);qsa('.project-row').forEach(b=>b.classList.toggle('selected',b.dataset.project===key));byId('projectFeature').innerHTML=`<div class="feature-top"><span class="feature-number">${String(i+1).padStart(2,'0')}</span><span class="feature-kicker">${p.n.split('/')[1]}</span></div><h3>${p.title.split('—')[0].trim()}</h3><p>${p.intro}</p><div class="metric-row">${p.details.slice(0,3).map((d,n)=>`<div class="metric"><b>${['01','02','03'][n]}</b><small>${d.length>36?d.slice(0,34)+'…':d}</small></div>`).join('')}</div><button class="detail-link" data-open="${key}">Open engineering case study ↗</button>`;qs('#projectFeature [data-open]').onclick=()=>{let b=qs(`#projectList [data-project="${key}"]`);b.click()}}
 qsa('.project-row').forEach(b=>listen(b,'click',()=>{const key=b.dataset.project;if(!key)return;selectProject(key);let p=projects[key];openModal(p.n,p.title,`<p>${p.intro}</p><h3>Problem statement</h3><p>${p.problem}</p><h3>Why and how I approached it</h3><p>${p.approach}</p><h3>Technology</h3><p>${p.stack}</p><h3>Implementation & evidence</h3><ul>${p.details.map(x=>`<li>${x}</li>`).join('')}</ul><h3>Future direction</h3><p>${p.future}</p><p class="footer-note">${p.note}</p><a class="btn" style="display:inline-block;margin-top:10px" href="${p.link}" target="_blank" rel="noreferrer">Open repository ↗</a>`)}));
-qsa('[data-cert]').forEach(b=>listen(b,'click',()=>{const key=b.dataset.cert;if(!key)return;let c=certs[key];openModal('CREDENTIAL ARCHIVE',c[0],`<div class="modal-meta">${c[1]}</div><p>${c[2]}</p><h3>What this means in my journey</h3><p>I want every credential to connect to practical work. The next step is to show a project, experiment or engineering decision where I applied the knowledge.</p><p class="footer-note">Verification links and exact issue details should be added from the official credential record.</p>`)}));
+qsa('[data-cert]').forEach(button=>listen(button,'click',()=>{
+  const key=button.dataset.cert;
+  if(!key)return;
+  const credential=certs[key];
+  if(!credential)return;
+  const proof=credential.certificate
+    ? `<div class="credential-proof"><img src="${credential.certificate}" alt="${credential.title} certificate" loading="eager" /><a class="credential-proof-link" href="${credential.certificate}" target="_blank" rel="noreferrer">Open full certificate image ↗</a></div>`
+    : `<div class="credential-proof credential-proof-badge"><img src="${credential.badge}" alt="${credential.title} badge" loading="eager" /><div><strong>Badge image available</strong><p>A separate certificate scan is not currently stored in this repository. The original badge asset is shown instead.</p></div></div>`;
+  openModal(`CREDENTIAL ARCHIVE · ${credential.year}`,credential.title,`<div class="credential-modal-head"><img class="credential-modal-badge" src="${credential.badge}" alt="${credential.issuer} badge" /><div><span class="credential-issuer">${credential.issuer}</span><span class="credential-year">ISSUED / ${credential.year}</span></div></div><h3>Credential overview</h3><p>${credential.description}</p>${proof}`);
+}));
 byId('replayBtn').onclick=()=>{entered=false;introStarted=false;clearIntroTimers();site.classList.remove('ready');intro.classList.remove('hidden','off');showIntroStage(0);startIntro()};
 listen<SubmitEvent>(byId('contactForm'),'submit',e=>{e.preventDefault();const f=e.currentTarget as HTMLFormElement;const name=(f.elements.namedItem('name') as HTMLInputElement).value.trim(),email=(f.elements.namedItem('email') as HTMLInputElement).value.trim(),reason=(f.elements.namedItem('reason') as HTMLSelectElement).value,msg=(f.elements.namedItem('message') as HTMLTextAreaElement).value.trim();if(!name||!email||!msg){byId('formStatus').textContent='Please complete the required fields.';return}let subject=encodeURIComponent(`Portfolio contact: ${reason}`);let body=encodeURIComponent(`Name: ${name}\nEmail: ${email}\nReason: ${reason}\n\n${msg}`);byId('formStatus').textContent='Your email app should open with the message pre-filled. Nothing is stored on this demo site.';window.location.href=`mailto:poolatejesh2006@gmail.com?subject=${subject}&body=${body}`});
 panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButtonElement>('prevBtn').disabled=true;byId<HTMLButtonElement>('nextBtn').disabled=false;
@@ -163,17 +281,20 @@ const unsubscribeRecruiter=useStore.subscribe(syncRecruiterButton);cleanups.push
         <button className="project-row" data-project="bert"><span><small>05 / NLP</small><strong>BERT Sentiment</strong></span><span className="arrow">↗</span></button>
       </div><div className="project-feature" id="projectFeature"><div className="feature-top"><span className="feature-number">01</span><span className="feature-kicker">ENTERPRISE AI / RAG</span></div><h3>SYNAPSE</h3><p>An enterprise knowledge platform designed to retrieve relevant evidence, respect access permissions and generate grounded responses.</p><div className="metric-row"><div className="metric"><b>9,760</b><small>Indexed chunks</small></div><div className="metric"><b>142 ms</b><small>End-to-end latency</small></div><div className="metric"><b>60%</b><small>GPU memory reduction</small></div></div><button className="detail-link" data-open="synapse">Open engineering case study ↗</button></div></div></div></section>
       
-      <section className="panel" data-title="Certifications"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">05 / THE LEARNING NEVER STOPS</div><h2 className="section-title">Credentials are<br /><em>milestones.</em></h2></div><div className="mono">Click a credential for context</div></div><div className="cert-grid">
-        <button className="cert" data-cert="awsml"><span className="issuer">Amazon Web Services</span><strong>Machine Learning Engineer – Associate</strong><small>Professional certification · Earned</small></button>
-        <button className="cert" data-cert="awsaip"><span className="issuer">Amazon Web Services</span><strong>AWS Certified AI Practitioner</strong><small>Professional certification · Earned</small></button>
-        <button className="cert" data-cert="awscp"><span className="issuer">Amazon Web Services</span><strong>AWS Certified Cloud Practitioner</strong><small>Professional certification · Earned</small></button>
-        <button className="cert" data-cert="azure"><span className="issuer">Microsoft</span><strong>Azure AI Apps and Agents Developer Associate</strong><small>Professional certification · Earned</small></button>
-        <button className="cert" data-cert="sapgen"><span className="issuer">SAP</span><strong>SAP Generative AI</strong><small>Credential title to verify</small></button>
-        <button className="cert" data-cert="sapana"><span className="issuer">SAP</span><strong>Data Analyst – SAP Analytics Cloud</strong><small>Credential · Verify badge</small></button>
-        <button className="cert" data-cert="google"><span className="issuer">Google</span><strong>Google Data Analytics</strong><small>Certificate / programme</small></button>
-        <button className="cert" data-cert="iabac"><span className="issuer">IABAC</span><strong>Data Science Foundation</strong><small>Foundation credential</small></button>
-        <button className="cert" data-cert="dp800"><span className="issuer">Microsoft · Learning roadmap</span><strong>DP-800</strong><small><span className="status">In progress · Planned Dec 31, 2026</span></small></button>
-      </div><p className="footer-note">The first four earned professional credentials appear in the uploaded resume. Additional credentials and programme titles should be checked against the original badges before public launch.</p></div></section>
+      <section className="panel" data-title="Certifications"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">05 / THE LEARNING NEVER STOPS</div><h2 className="section-title">Credentials are<br /><em>milestones.</em></h2></div><div className="mono">Nine credentials · Select to view the record</div></div>
+      <div className="cert-grid">
+        <button className="cert" data-cert="awsml"><span className="cert-badge"><img src="/badges/aws-certified-machine-learning-engineer-associate.png" alt="AWS Machine Learning Engineer badge" loading="lazy" /></span><span className="issuer">Amazon Web Services · 2025</span><strong>AWS Certified Machine Learning Engineer – Associate</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="awsaip"><span className="cert-badge"><img src="/badges/aws-certified-ai-practitioner.png" alt="AWS AI Practitioner badge" loading="lazy" /></span><span className="issuer">Amazon Web Services · 2025</span><strong>AWS Certified AI Practitioner</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="awscp"><span className="cert-badge"><img src="/badges/aws-certified-cloud-practitioner.png" alt="AWS Cloud Practitioner badge" loading="lazy" /></span><span className="issuer">Amazon Web Services · 2025</span><strong>AWS Certified Cloud Practitioner</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="sapgen"><span className="cert-badge"><img src="/badges/sap-gen-ai-developer.png" alt="SAP Generative AI Developer badge" loading="lazy" /></span><span className="issuer">SAP · 2026</span><strong>SAP Certified - SAP Generative AI Developer</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="azure"><span className="cert-badge"><img src="/badges/microsoft.svg" alt="Microsoft credential mark" loading="lazy" /></span><span className="issuer">Microsoft · 2026</span><strong>Azure AI Apps and Agents Developer Associate</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="iabac"><span className="cert-badge"><img src="/badges/iabac.png" alt="IABAC badge" loading="lazy" /></span><span className="issuer">IABAC · 2026</span><strong>Data Science Foundation</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="google"><span className="cert-badge"><img src="/badges/google-data-analytics-professional-certificate-v-3.png" alt="Google Data Analytics badge" loading="lazy" /></span><span className="issuer">Google · 2026</span><strong>Google Data Analytics Professional</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="sapana"><span className="cert-badge"><img src="/badges/sap-certified-data-analyst-sap-analytics-cloud.png" alt="SAP Analytics Cloud badge" loading="lazy" /></span><span className="issuer">SAP · 2026</span><strong>SAP Certified Data Analyst</strong><small>Certificate scan on file · View credential ↗</small></button>
+        <button className="cert" data-cert="pearson"><span className="cert-badge"><img src="/badges/pearson-mepro-level-10-expert.png" alt="Pearson MePro Level 10 Expert badge" loading="lazy" /></span><span className="issuer">Pearson · 2024</span><strong>Pearson MePro Level 10 Expert</strong><small>Badge image on file · View credential ↗</small></button>
+      </div>
+      <aside className="credential-learning"><span className="status">IN PROGRESS</span><div><strong>DP-800 preparation</strong><p>SQL AI Engineer learning goal · Planned exam date: 31 December 2026. This is shown separately and is not counted as an earned credential.</p></div></aside>
+      <p className="footer-note">The badge and certificate images shown here are the original assets stored in this GitHub repository. Pearson has a badge image but no separate certificate scan in the repository.</p></div></section>
       
       <section className="panel" data-title="Social Presence"><div className="panel-inner social-layout"><div><div className="eyebrow">06 / FIND ME AROUND THE WEB</div><h2 className="section-title">Stay in the<br /><em>conversation.</em></h2><p className="bodycopy">I share my work, experiments and professional journey across these spaces. Connect, explore the code, or start a conversation.</p><div className="mono" style={{"marginTop":"25px"}}>HYDERABAD, INDIA · OPEN TO MEANINGFUL CONNECTIONS</div></div><div className="social-cards"><a className="social-card" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer"><b>in</b><span>LinkedIn · Professional network</span><div className="arrow">↗</div></a><a className="social-card" href="https://github.com/Tejesh135" target="_blank" rel="noreferrer"><b>⌘</b><span>GitHub · Code & experiments</span><div className="arrow">↗</div></a><a className="social-card" href="mailto:poolatejesh2006@gmail.com"><b>@</b><span>Email · Direct contact</span><div className="arrow">↗</div></a><a className="social-card" href="https://portfolio1-tywd.vercel.app/" target="_blank" rel="noreferrer"><b>PT.</b><span>Current portfolio</span><div className="arrow">↗</div></a></div></div></section>
       
