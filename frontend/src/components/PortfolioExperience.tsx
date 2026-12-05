@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { gsap } from "gsap";
 
 export function PortfolioExperience() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -22,6 +23,116 @@ export function PortfolioExperience() {
     const qsa = <T extends HTMLElement = HTMLElement,>(selector: string): T[] =>
       Array.from(root.querySelectorAll<T>(selector));
     const cleanups: Array<() => void> = [];
+    const motionTweens: gsap.core.Tween[] = [];
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const allow3D = () => !reduceMotion.matches && finePointer.matches;
+    const tiltTargets = () => Array.from(root.querySelectorAll<HTMLElement>(
+      '.story-note, .skill-card, .project-feature, .cert, .social-card'
+    ));
+    // Direct interaction with original DOM elements, not a replacement canvas or image.
+    const resetTilt = (element: HTMLElement) => {
+      gsap.to(element, { rotationX: 0, rotationY: 0, x: 0, y: 0, duration: .5,
+        ease: 'power3.out', overwrite: true,
+        onComplete: () => gsap.set(element, { clearProps: 'transform' })
+      });
+    };
+    const registerTilt = (element: HTMLElement) => {
+      const factor = element.classList.contains('ai-core') ? 18 :
+        element.classList.contains('project-feature') ? 11 : 7;
+      const move = (event: PointerEvent) => {
+        if (!allow3D() || event.pointerType === 'touch') return;
+        const rect = element.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width - .5) * 2;
+        const y = ((event.clientY - rect.top) / rect.height - .5) * 2;
+        gsap.to(element, {
+          rotationY: x * factor, rotationX: -y * factor,
+          x: x * (factor / 3), y: y * (factor / 3),
+          transformPerspective: 1000, duration: .4, ease: 'power2.out', overwrite: true
+        });
+      };
+      const leave = () => resetTilt(element);
+      element.addEventListener('pointermove', move, { passive: true });
+      element.addEventListener('pointerleave', leave);
+      cleanups.push(() => {
+        element.removeEventListener('pointermove', move);
+        element.removeEventListener('pointerleave', leave);
+        gsap.killTweensOf(element);
+        gsap.set(element, { clearProps: 'transform' });
+      });
+    };
+    tiltTargets().forEach(registerTilt);
+    // The existing AI tile is the sun; the original four text cards now
+    // move along elliptical orbits. No image/canvas replacements are used.
+    const hero = root.querySelector<HTMLElement>('.hero-art');
+    let orbitFrame = 0;
+    let orbitLast = 0;
+    let orbitElapsed = 0;
+    let orbitFrozen = false;
+    if (hero) {
+      const sun = hero.querySelector<HTMLElement>('.ai-core');
+      const planets = Array.from(hero.querySelectorAll<HTMLElement>('.float-card'));
+      const orbitOffsets = [3.8, 0.5, 2.35, 5.35];
+      const planetSpeeds = [.19, .15, .17, .13];
+      let targetX = 0;
+      let targetY = 0;
+      const onHeroMove = (event: PointerEvent) => {
+        if (!allow3D() || event.pointerType === 'touch') return;
+        const rect = hero.getBoundingClientRect();
+        targetX = (event.clientX - rect.left) / rect.width - .5;
+        targetY = (event.clientY - rect.top) / rect.height - .5;
+        if(sun) gsap.to(sun, {
+          rotationY:targetX*26,rotationX:-targetY*18,
+          x:targetX*10,y:targetY*10,
+          duration:.65,ease:'power2.out',overwrite:true
+        });
+      };
+      const resetHero = () => {
+        targetX=0; targetY=0;
+        if(sun) gsap.to(sun, {rotationY:0,rotationX:0,x:0,y:0,
+          duration:.8,ease:'power2.out',overwrite:true});
+      };
+      const tick = (now: number) => {
+        orbitFrame = window.requestAnimationFrame(tick);
+        if(!entered || current !== 0 || document.hidden || reduceMotion.matches){
+          orbitLast=now;
+          if(reduceMotion.matches && !orbitFrozen){
+            planets.forEach(p=>gsap.set(p,{clearProps:'transform,opacity'}));
+            orbitFrozen=true;
+          }
+          return;
+        }
+        orbitFrozen=false;
+        orbitLast=now;
+        if(now-orbitElapsed<24)return; // ~40fps, inexpensive DOM-only animation
+        const time=now/1000;
+        const width=hero.clientWidth;
+        const height=hero.clientHeight;
+        const radiusX=Math.max(92,Math.min(width*.35,205));
+        const radiusY=Math.max(74,Math.min(height*.34,142));
+        planets.forEach((p,index)=>{
+          const angle=time*planetSpeeds[index]+orbitOffsets[index];
+          const depth=Math.sin(angle);
+          const x=Math.cos(angle)*radiusX;
+          const y=depth*radiusY;
+          const scale=0.89+(depth+1)*.095;
+          gsap.set(p,{xPercent:-50,yPercent:-50,x:x+targetX*(index+1)*2,y:y+targetY*(index+1)*2,
+            z:depth*35,scale,rotationX:0,rotationY:0,force3D:true});
+          p.style.zIndex=depth>0?'6':'2';
+        });
+        orbitElapsed=now;
+      };
+      orbitFrame=window.requestAnimationFrame(tick);
+      hero.addEventListener('pointermove',onHeroMove,{passive:true});
+      hero.addEventListener('pointerleave',resetHero);
+      cleanups.push(()=>{
+        window.cancelAnimationFrame(orbitFrame);
+        hero.removeEventListener('pointermove',onHeroMove);
+        hero.removeEventListener('pointerleave',resetHero);
+        if(sun)gsap.killTweensOf(sun);
+        planets.forEach(p=>gsap.set(p,{clearProps:'transform,opacity,zIndex'}));
+      });
+    }
     const activeTimers = new Set<number>();
     const later = (fn: () => void, delay: number) => {
       const id = window.setTimeout(() => { activeTimers.delete(id); fn(); }, delay);
@@ -40,123 +151,153 @@ export function PortfolioExperience() {
       cleanups.push(() => target.removeEventListener(event, listener, options));
     };
     
-const intro=byId('intro'),site=byId('site'),track=byId('track'),panels=[...qsa('.panel')],nav=[...qsa('.nav-btn[data-go]')];let current=0,entered=false,introTimers: number[]=[],introStarted=false,navigationLocked=false,navigationReleaseTimer:number|null=null;
+const intro=byId('intro'),site=byId('site'),track=byId('track'),panels=[...qsa('.panel')],nav=[...qsa('.nav-btn[data-go]')];let current=0,entered=false,introTimers: number[]=[],introStarted=false;
 const introStages=[...qsa('.intro-stage')];
 function clearIntroTimers(){introTimers.forEach(clearTimeout);introTimers=[];}
 function showIntroStage(index: number){introStages.forEach((stage,n)=>stage.classList.toggle('active',n===index));byId<HTMLElement>('introProgress').style.width=`${((index+1)/3)*100}%`;}
-function enter(){if(entered)return;entered=true;clearIntroTimers();intro.classList.add('off');site.classList.add('ready');later(()=>intro.classList.add('hidden'),1450)}
-function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),1550));introTimers.push(later(()=>showIntroStage(2),3650));introTimers.push(later(()=>{if(!entered)enter()},5900));}
-listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
-function go(i: number){
-  const nextIndex=Math.max(0,Math.min(panels.length-1,i));
-  if(nextIndex===current||navigationLocked)return;
-  navigationLocked=true;
-  if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
-  const previous=current;
-  const direction=nextIndex>previous?'forward':'backward';
-  const oldPanel=panels[previous];
-  const nextPanel=panels[nextIndex];
-  oldPanel.classList.remove('active','entering-forward','entering-backward');
-  oldPanel.classList.add(`leaving-${direction}`);
-  nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');
-  nextPanel.classList.add(`entering-${direction}`);
-  current=nextIndex;
-  track.style.transform=`translate3d(${nextIndex*100}vw,0,0)`;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    nextPanel.classList.add('active');
-    nextPanel.classList.remove(`entering-${direction}`);
-  }));
-  navigationReleaseTimer=later(()=>{
-    navigationLocked=false;
-    navigationReleaseTimer=null;
-    oldPanel.classList.remove('leaving-forward','leaving-backward');
-    panels.forEach((panel,index)=>panel.setAttribute('aria-hidden',String(index!==nextIndex)));
-  },980);
-  panels.forEach((panel,index)=>{
-    if(index!==previous&&index!==nextIndex){
-      panel.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');
-      panel.setAttribute('aria-hidden','true');
-    }
-  });
-  nav.forEach((button,index)=>button.classList.toggle('active',index===nextIndex));
-  byId<HTMLElement>('counter').textContent=`${String(nextIndex+1).padStart(2,'0')} / 07`;
-  byId<HTMLElement>('progressFill').style.width=`${((nextIndex+1)/7)*100}%`;
-  byId<HTMLElement>('sectionLabel').textContent=(panels[nextIndex].dataset.title ?? '').toUpperCase();
-  byId<HTMLButtonElement>('prevBtn').disabled=nextIndex===0;
-  byId<HTMLButtonElement>('nextBtn').disabled=nextIndex===6;
+function enter(){
+ if(entered)return;
+ entered=true;clearIntroTimers();site.classList.add('ready');
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const tv=intro.querySelector<HTMLElement>('.intro-stage.active .hero-tv');
+ if(reduced||!tv||typeof tv.animate!=='function'){intro.classList.add('off','hidden');return;}
+ const animation=tv.animate([{scale:'1'},{scale:'2.8',offset:.75},{scale:'4.5'}],{duration:850,easing:'cubic-bezier(.65,0,.2,1)'});
+ intro.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:850,fill:'forwards'});
+ later(()=>{intro.classList.add('off','hidden');animation.cancel();intro.getAnimations().forEach(a=>a.cancel());},860);
 }
-nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
-listen<KeyboardEvent>(window,'keydown',e=>{if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return}const target=e.target as HTMLElement|null;if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();go(current+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1)}});
-let wheelLock=false;
-listen<WheelEvent>(byId('viewport'),'wheel',e=>{
-  if(window.innerWidth<=900)return;
-  const target=e.target as HTMLElement|null;
-  if(target?.closest('input,textarea,select,[contenteditable="true"],#modal'))return;
-  const activePanel=panels[current];
-  const vertical=Math.abs(e.deltaY)>=Math.abs(e.deltaX);
-  if(vertical&&Math.abs(e.deltaY)>0){
-    const hasVerticalOverflow=activePanel.scrollHeight>activePanel.clientHeight+2;
-    const atTop=activePanel.scrollTop<=1;
-    const atBottom=activePanel.scrollTop+activePanel.clientHeight>=activePanel.scrollHeight-2;
-    const movingDown=e.deltaY>0;
-    const panelCanContinue=hasVerticalOverflow&&((movingDown&&!atBottom)||(!movingDown&&!atTop));
-    if(panelCanContinue)return;
-    e.preventDefault();
-    if(wheelLock)return;
-    wheelLock=true;
-    go(current+(movingDown?1:-1));
-    later(()=>wheelLock=false,1120);
-    return;
-  }
-  if(Math.abs(e.deltaX)>25){
-    e.preventDefault();
-    if(wheelLock)return;
-    wheelLock=true;
-    go(current+(e.deltaX>0?1:-1));
-    later(()=>wheelLock=false,1120);
-  }
-},{passive:false});
+function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),650));introTimers.push(later(()=>showIntroStage(2),1550));introTimers.push(later(()=>{if(!entered)enter()},3150));}
+listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
+// One motion engine: frame-rate independent damping, no CSS transitions
+// fighting scroll input. Keep the original row-reversed chapter track.
 const vp=byId('viewport');
-let touchStartX=0,touchStartY=0,touchStartTime=0,touchAxis:'horizontal'|'vertical'|null=null,touchIsInteractive=false;
-const swipeIgnoredTargets='a,button,input,textarea,select,label,[role="button"],[contenteditable="true"],#modal';
-listen<TouchEvent>(vp,'touchstart',event=>{
-  const touch=event.changedTouches[0];
-  if(!touch)return;
-  touchStartX=touch.clientX;
-  touchStartY=touch.clientY;
-  touchStartTime=performance.now();
-  touchAxis=null;
-  touchIsInteractive=event.target instanceof Element&&Boolean(event.target.closest(swipeIgnoredTargets));
-},{passive:true});
-listen<TouchEvent>(vp,'touchmove',event=>{
-  if(touchIsInteractive)return;
-  const touch=event.changedTouches[0];
-  if(!touch)return;
-  const dx=touch.clientX-touchStartX;
-  const dy=touch.clientY-touchStartY;
-  if(!touchAxis&&Math.max(Math.abs(dx),Math.abs(dy))>12){
-    touchAxis=Math.abs(dx)>Math.abs(dy)*1.18?'horizontal':'vertical';
+let position=0, destination=0, animationFrame=0, lastFrame=0;
+let lastWheel=0, readingGesture=false, gestureChapter=-1;
+const maxChapter=panels.length-1;
+const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
+function syncChapter(index:number){
+  current=index;
+  panels.forEach((panel,i)=>{
+    panel.classList.toggle('active',i===index);
+    panel.inert=i!==index;
+    panel.setAttribute('aria-hidden',String(i!==index));
+  });
+  nav.forEach((button,i)=>{
+    button.classList.toggle('active',i===index);
+    if(i===index)button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+  });
+  byId<HTMLElement>('counter').textContent=`${String(index+1).padStart(2,'0')} / 07`;
+  byId<HTMLElement>('sectionLabel').textContent=panels[index].dataset.title??'';
+  byId<HTMLButtonElement>('prevBtn').disabled=index===0;
+  byId<HTMLButtonElement>('nextBtn').disabled=index===maxChapter;
+}
+function renderPosition(){
+  // All visible chapters stay opaque. Only their actual geometry moves.
+  track.style.transform=`translate3d(${position*vp.clientWidth}px,0,0)`;
+  panels.forEach((panel,i)=>{
+    const offset=clamp(i-position,-1,1);
+    const depth=Math.abs(offset);
+    panel.style.transform=reduceMotion.matches?'none':
+      `perspective(1800px) rotateY(${offset*5}deg) translateZ(${-depth*28}px)`;
+  });
+  const nearest=Math.round(position);
+  if(nearest!==current)syncChapter(nearest);
+  byId<HTMLElement>('progressFill').style.width=`${(position+1)/panels.length*100}%`;
+}
+function animate(now:number){
+  const dt=lastFrame?Math.min(40,now-lastFrame):16;
+  lastFrame=now;
+  const blend=reduceMotion.matches?1:1-Math.exp(-dt/75);
+  position+=(destination-position)*blend;
+  if(Math.abs(destination-position)<.0004)position=destination;
+  renderPosition();
+  if(position!==destination){animationFrame=requestAnimationFrame(animate);}
+  else{animationFrame=0;lastFrame=0;}
+}
+function schedule(){
+  if(!animationFrame)animationFrame=requestAnimationFrame(animate);
+}
+function go(index:number){
+  destination=clamp(index,0,maxChapter);
+  readingGesture=false;gestureChapter=-1;schedule();
+}
+function canRead(panel:HTMLElement,delta:number){
+  return delta>0?panel.scrollTop+panel.clientHeight<panel.scrollHeight-2:panel.scrollTop>2;
+}
+function drive(delta:number){
+  if(!delta)return;
+  const direction=Math.sign(delta);
+  if(gestureChapter<0)gestureChapter=clamp(Math.round(destination),0,maxChapter);
+  const limit=clamp(gestureChapter+direction,0,maxChapter);
+  const span=Math.max(360,Math.min(900,vp.clientWidth*.72));
+  const min=Math.min(gestureChapter,limit),max=Math.max(gestureChapter,limit);
+  // Reversal first moves back toward the original chapter; no snapping.
+  if(direction>0&&destination<gestureChapter || direction<0&&destination>gestureChapter){
+    destination=clamp(destination+delta/span,Math.min(destination,gestureChapter),Math.max(destination,gestureChapter));
+  }else{
+    destination=clamp(destination+delta/span,min,max);
   }
-  if(touchAxis==='horizontal'&&event.cancelable)event.preventDefault();
+  schedule();
+}
+track.classList.add('pt-fluid-track');
+syncChapter(0);renderPosition();
+listen(window,'resize',()=>renderPosition());
+nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));
+byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);
+byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);
+qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
+listen<KeyboardEvent>(window,'keydown',e=>{
+  if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return;}
+  if(!entered)return;
+  const target=e.target as HTMLElement|null;
+  if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;
+  const direction=['ArrowRight','ArrowDown','PageDown'].includes(e.key)?1:['ArrowLeft','ArrowUp','PageUp'].includes(e.key)?-1:0;
+  if(!direction)return;
+  const vertical=['ArrowDown','ArrowUp','PageDown','PageUp'].includes(e.key);
+  e.preventDefault();
+  if(vertical&&Math.abs(position-current)<.01&&canRead(panels[current],direction)){
+    panels[current].scrollBy({top:direction*(e.key.startsWith('Page')?vp.clientHeight*.8:60),behavior:reduceMotion.matches?'auto':'smooth'});return;
+  }
+  go(current+direction);
+});
+listen<WheelEvent>(vp,'wheel',e=>{
+  if(!entered||e.ctrlKey||byId('modal').classList.contains('show'))return;
+  if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+  const now=performance.now();
+  if(now-lastWheel>160){readingGesture=false;gestureChapter=-1;}
+  lastWheel=now;
+  const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+  const delta=(horizontal?e.deltaX:e.deltaY)*(e.deltaMode===1?16:e.deltaMode===2?vp.clientHeight:1);
+  const atChapter=Math.abs(position-current)<.01&&Math.abs(destination-current)<.01;
+  if(!horizontal&&atChapter&&canRead(panels[current],delta)){
+    readingGesture=true;return;
+  }
+  if(e.cancelable)e.preventDefault();
+  if(!readingGesture)drive(delta);
 },{passive:false});
-listen<TouchEvent>(vp,'touchend',event=>{
-  if(touchIsInteractive||touchAxis!=='horizontal')return;
-  const touch=event.changedTouches[0];
-  if(!touch)return;
-  const dx=touch.clientX-touchStartX;
-  const duration=Math.max(1,performance.now()-touchStartTime);
-  const distance=Math.abs(dx);
-  const velocity=distance/duration;
-  const threshold=Math.min(112,Math.max(54,vp.clientWidth*.14));
-  if(distance>=threshold||(distance>=28&&velocity>=.42)){
-    go(current+(dx<0?1:-1));
+let touchX=0,touchY=0,touchAxis:'horizontal'|'vertical'|null=null,touchIgnored=false,touchReading=false;
+listen<TouchEvent>(vp,'touchstart',e=>{
+  touchIgnored=e.touches.length!==1||e.target instanceof Element&&Boolean(e.target.closest('a,button,input,textarea,select,label,[contenteditable="true"]'));
+  if(touchIgnored)return;
+  touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;touchAxis=null;
+  touchReading=false;gestureChapter=-1;readingGesture=false;
+},{passive:true});
+listen<TouchEvent>(vp,'touchmove',e=>{
+  if(touchIgnored||!entered||e.touches.length!==1)return;
+  const t=e.touches[0],dx=touchX-t.clientX,dy=touchY-t.clientY;
+  if(!touchAxis){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+    touchAxis=Math.abs(dx)>Math.abs(dy)*1.15?'horizontal':'vertical';
+    touchReading=touchAxis==='vertical'&&Math.abs(position-current)<.01&&Math.abs(destination-current)<.01&&canRead(panels[current],dy);
   }
-  touchAxis=null;
-},{passive:true});
-listen<TouchEvent>(vp,'touchcancel',()=>{
-  touchAxis=null;
-  touchIsInteractive=false;
-},{passive:true});
+  touchX=t.clientX;touchY=t.clientY;
+  if(touchReading)return; // allow native touch momentum on long content
+  if(e.cancelable)e.preventDefault();
+  drive((touchAxis==='horizontal'?dx:dy)*1.35);
+},{passive:false});
+listen<TouchEvent>(vp,'touchend',()=>{touchAxis=null;touchReading=false;gestureChapter=-1;},{passive:true});
+listen<TouchEvent>(vp,'touchcancel',()=>{touchAxis=null;touchReading=false;gestureChapter=-1;},{passive:true});
+cleanups.push(()=>cancelAnimationFrame(animationFrame));
 // Project details
 type ProjectDetail = { n:string; title:string; intro:string; problem:string; approach:string; stack:string; details:string[]; future:string; link?:string; linkLabel?:string; watermark?:string; highlights?:Array<{value:string;label:string}>; note:string };
 const projects: Record<string, ProjectDetail> = {
@@ -275,6 +416,17 @@ function selectProject(key: string){
   feature.setAttribute('data-watermark',p.watermark ?? p.title.toUpperCase());
   const highlights=p.highlights ?? p.details.slice(0,3).map((detail,index)=>({value:String(index+1).padStart(2,'0'),label:detail}));
   feature.innerHTML=`<div class="feature-top"><span class="feature-number">${String(projectIndex+1).padStart(2,'0')}</span><span class="feature-kicker">${p.n.split('/')[1].trim()}</span></div><h3>${p.title}</h3><p>${p.intro}</p><div class="metric-row">${highlights.slice(0,3).map(highlight=>`<div class="metric"><b>${highlight.value}</b><small>${highlight.label}</small></div>`).join('')}</div><button class="detail-link" data-open="${key}">Open engineering case study ↗</button>`;
+  if(!reduceMotion.matches) {
+    // The selected original project panel comes into focus as a 3D coverflow card.
+    motionTweens.push(gsap.fromTo(feature,
+      {rotationY:-16,rotationX:4,scale:.93,opacity:.72},
+      {rotationY:-4,rotationX:0,scale:1,opacity:1,duration:.7,
+       ease:'power3.out',clearProps:'rotationY,rotationX,scale,opacity'}));
+    const nodes = Array.from(feature.querySelectorAll<HTMLElement>('.feature-top,.project-feature h3,.project-feature p,.metric-row,.detail-link'));
+    motionTweens.push(gsap.fromTo(nodes,{opacity:0,y:24,z:-40},{
+      opacity:1,y:0,z:0,duration:.6,stagger:.07,ease:'power3.out',clearProps:'transform,opacity'
+    }));
+  }
   const detailButton=qs<HTMLButtonElement>('#projectFeature [data-open]');
   listen(detailButton,'click',()=>showProjectDetails(key));
 }
@@ -298,10 +450,10 @@ panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButt
 
 
     return () => {
+      motionTweens.forEach((tween) => tween.kill());
       cleanups.forEach((cleanup) => cleanup());
       activeTimers.forEach((id) => window.clearTimeout(id));
       activeTimers.clear();
-      if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
       document.body.classList.remove('portfolio-v2-active');
     };
   }, []);
