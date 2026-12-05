@@ -62,45 +62,77 @@ export function PortfolioExperience() {
       });
     };
     tiltTargets().forEach(registerTilt);
+    // The existing AI tile is the sun; the original four text cards now
+    // move along elliptical orbits. No image/canvas replacements are used.
     const hero = root.querySelector<HTMLElement>('.hero-art');
+    let orbitFrame = 0;
+    let orbitLast = 0;
+    let orbitElapsed = 0;
+    let orbitFrozen = false;
     if (hero) {
+      const sun = hero.querySelector<HTMLElement>('.ai-core');
+      const planets = Array.from(hero.querySelectorAll<HTMLElement>('.float-card'));
+      const orbitOffsets = [3.8, 0.5, 2.35, 5.35];
+      const planetSpeeds = [.19, .15, .17, .13];
+      let targetX = 0;
+      let targetY = 0;
       const onHeroMove = (event: PointerEvent) => {
         if (!allow3D() || event.pointerType === 'touch') return;
         const rect = hero.getBoundingClientRect();
-        const x = (event.clientX - rect.left) / rect.width - .5;
-        const y = (event.clientY - rect.top) / rect.height - .5;
-        hero.style.setProperty('--pt-depth-x', String(x));
-        hero.style.setProperty('--pt-depth-y', String(y));
-        // Drive the original neural object and its existing labels from the
-        // entire art zone, rather than only while hovering tiny individual nodes.
-        const core = hero.querySelector<HTMLElement>('.ai-core');
-        if(core) gsap.to(core,{
-          rotationY:x*48,rotationX:-y*38,z:65,
-          x:x*18,y:y*15,duration:.45,ease:'power2.out',overwrite:true
-        });
-        hero.querySelectorAll<HTMLElement>('.float-card').forEach((card,index)=>{
-          const direction=index%2===0?-1:1;
-          gsap.to(card,{
-            x:x*direction*(18+index*4),y:y*(18+index*3),
-            z:30+index*8,rotationY:x*direction*17,rotationX:-y*13,
-            duration:.55,ease:'power2.out',overwrite:true
-          });
+        targetX = (event.clientX - rect.left) / rect.width - .5;
+        targetY = (event.clientY - rect.top) / rect.height - .5;
+        if(sun) gsap.to(sun, {
+          rotationY:targetX*26,rotationX:-targetY*18,
+          x:targetX*10,y:targetY*10,
+          duration:.65,ease:'power2.out',overwrite:true
         });
       };
-      const onHeroLeave = () => {
-        hero.style.setProperty('--pt-depth-x', '0');
-        hero.style.setProperty('--pt-depth-y', '0');
-        const pieces=hero.querySelectorAll<HTMLElement>('.ai-core,.float-card');
-        gsap.to(pieces,{x:0,y:0,z:0,rotationX:0,rotationY:0,duration:.7,
-          ease:'power3.out',overwrite:true,onComplete:()=>gsap.set(pieces,{clearProps:'transform'})});
+      const resetHero = () => {
+        targetX=0; targetY=0;
+        if(sun) gsap.to(sun, {rotationY:0,rotationX:0,x:0,y:0,
+          duration:.8,ease:'power2.out',overwrite:true});
       };
-      hero.addEventListener('pointermove', onHeroMove, {passive:true});
-      hero.addEventListener('pointerleave', onHeroLeave);
-      cleanups.push(() => {
-        hero.removeEventListener('pointermove', onHeroMove);
-        hero.removeEventListener('pointerleave', onHeroLeave);
-        const pieces=hero.querySelectorAll<HTMLElement>('.ai-core,.float-card');
-        gsap.killTweensOf(pieces);
+      const tick = (now: number) => {
+        orbitFrame = window.requestAnimationFrame(tick);
+        if(!entered || current !== 0 || document.hidden || reduceMotion.matches){
+          orbitLast=now;
+          if(reduceMotion.matches && !orbitFrozen){
+            planets.forEach(p=>gsap.set(p,{clearProps:'transform,opacity'}));
+            orbitFrozen=true;
+          }
+          return;
+        }
+        orbitFrozen=false;
+        const dt=orbitLast ? Math.min(50,now-orbitLast) : 0;
+        orbitLast=now;
+        if(now-orbitElapsed<24)return; // ~40fps, inexpensive DOM-only animation
+        const time=now/1000;
+        const width=hero.clientWidth;
+        const height=hero.clientHeight;
+        const radiusX=Math.max(92,Math.min(width*.35,205));
+        const radiusY=Math.max(74,Math.min(height*.34,142));
+        planets.forEach((p,index)=>{
+          const angle=time*planetSpeeds[index]+orbitOffsets[index];
+          const depth=Math.sin(angle);
+          const x=Math.cos(angle)*radiusX;
+          const y=depth*radiusY;
+          const scale=0.89+(depth+1)*.095;
+          gsap.set(p,{x:x+targetX*(index+1)*2,y:y+targetY*(index+1)*2,
+            z:depth*35,scale,rotationX:0,rotationY:0,force3D:true});
+          p.style.zIndex=depth>0?'6':'2';
+        });
+        orbitElapsed=now;
+        void dt;
+      };
+      orbitFrame=window.requestAnimationFrame(tick);
+      hero.addEventListener('pointermove',onHeroMove,{passive:true});
+      hero.addEventListener('pointerleave',resetHero);
+      cleanups.push(()=>{
+        window.cancelAnimationFrame(orbitFrame);
+        hero.removeEventListener('pointermove',onHeroMove);
+        hero.removeEventListener('pointerleave',resetHero);
+        if(sun)gsap.killTweensOf(sun);
+        planets.forEach(p=>gsap.set(p,{clearProps:'transform,opacity,zIndex'}));
       });
     }
     const activeTimers = new Set<number>();
@@ -193,6 +225,11 @@ listen<WheelEvent>(byId('viewport'),'wheel',e=>{
     if(panelCanContinue)return;
     e.preventDefault();
     if(wheelLock)return;
+    // At the bottom/top of a long chapter, do not interpret a continuing
+    // vertical reading gesture as a request to change chapters.
+    if(hasVerticalOverflow)return;
+    // Never pass overscroll to the browser at the two end chapters.
+    if((movingDown && current===panels.length-1) || (!movingDown && current===0))return;
     wheelLock=true;
     go(current+(movingDown?1:-1));
     later(()=>wheelLock=false,1120);
@@ -201,6 +238,7 @@ listen<WheelEvent>(byId('viewport'),'wheel',e=>{
   if(Math.abs(e.deltaX)>25){
     e.preventDefault();
     if(wheelLock)return;
+    if((e.deltaX>0 && current===panels.length-1) || (e.deltaX<0 && current===0))return;
     wheelLock=true;
     go(current+(e.deltaX>0?1:-1));
     later(()=>wheelLock=false,1120);
@@ -239,7 +277,12 @@ listen<TouchEvent>(vp,'touchend',event=>{
   const velocity=distance/duration;
   const threshold=Math.min(112,Math.max(54,vp.clientWidth*.14));
   if(distance>=threshold||(distance>=28&&velocity>=.42)){
-    go(current+(dx<0?1:-1));
+    const direction=dx<0?1:-1;
+    if((direction>0 && current===panels.length-1) || (direction<0 && current===0)){
+      touchAxis=null;
+      return; // absorb end-of-journey swipes
+    }
+    go(current+direction);
   }
   touchAxis=null;
 },{passive:true});
