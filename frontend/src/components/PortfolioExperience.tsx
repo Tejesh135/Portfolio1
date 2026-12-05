@@ -223,9 +223,8 @@ listen<WheelEvent>(byId('viewport'),'wheel',e=>{
     if(panelCanContinue)return;
     e.preventDefault();
     if(wheelLock)return;
-    // At the bottom/top of a long chapter, do not interpret a continuing
-    // vertical reading gesture as a request to change chapters.
-    if(hasVerticalOverflow)return;
+    // Scroll within long chapters first; once their content boundary is
+    // reached, the next deliberate wheel gesture can advance horizontally.
     // Never pass overscroll to the browser at the two end chapters.
     if((movingDown && current===panels.length-1) || (!movingDown && current===0))return;
     wheelLock=true;
