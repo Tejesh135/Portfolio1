@@ -849,3 +849,26 @@ body.portfolio-v2-active{overscroll-behavior-x:none}
   transition:none!important;
  }
 }
+
+
+/* One compositor controls chapter movement. No competing fades or page locks. */
+.ptv2-root .track.pt-fluid-track,
+.ptv2-root .track.pt-fluid-track .panel {
+ transition:none!important;
+ filter:none!important;
+ opacity:1!important;
+}
+.ptv2-root .track.pt-fluid-track .panel {
+ transform-origin:50% 50%;
+}
+.ptv2-root .track.pt-fluid-track .panel.active .hero-name span,
+.ptv2-root .track.pt-fluid-track .panel.active .section-title,
+.ptv2-root .track.pt-fluid-track .panel.active .display,
+.ptv2-root .track.pt-fluid-track .panel.active .timeline > *,
+.ptv2-root .track.pt-fluid-track .panel.active .skill-card,
+.ptv2-root .track.pt-fluid-track .panel.active .cert,
+.ptv2-root .track.pt-fluid-track .panel.active .social-card,
+.ptv2-root .track.pt-fluid-track .panel.active .project-feature,
+.ptv2-root .track.pt-fluid-track .panel.active .contact-layout > * {
+ animation:none;
+}
