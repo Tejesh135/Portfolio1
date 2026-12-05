@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { gsap } from "gsap";
 
 export function PortfolioExperience() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -22,6 +23,66 @@ export function PortfolioExperience() {
     const qsa = <T extends HTMLElement = HTMLElement,>(selector: string): T[] =>
       Array.from(root.querySelectorAll<T>(selector));
     const cleanups: Array<() => void> = [];
+    const motionTweens: gsap.core.Tween[] = [];
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const allow3D = () => !reduceMotion.matches && finePointer.matches;
+    const tiltTargets = () => Array.from(root.querySelectorAll<HTMLElement>(
+      '.hero-art .ai-core, .hero-art .float-card, .story-note, .skill-card, .project-feature, .cert, .social-card'
+    ));
+    // Direct interaction with original DOM elements, not a replacement canvas or image.
+    const resetTilt = (element: HTMLElement) => {
+      gsap.to(element, { rotationX: 0, rotationY: 0, x: 0, y: 0, duration: .5,
+        ease: 'power3.out', overwrite: true,
+        onComplete: () => gsap.set(element, { clearProps: 'transform' })
+      });
+    };
+    const registerTilt = (element: HTMLElement) => {
+      const factor = element.classList.contains('ai-core') ? 18 :
+        element.classList.contains('project-feature') ? 11 : 7;
+      const move = (event: PointerEvent) => {
+        if (!allow3D() || event.pointerType === 'touch') return;
+        const rect = element.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width - .5) * 2;
+        const y = ((event.clientY - rect.top) / rect.height - .5) * 2;
+        gsap.to(element, {
+          rotationY: x * factor, rotationX: -y * factor,
+          x: x * (factor / 3), y: y * (factor / 3),
+          transformPerspective: 1000, duration: .4, ease: 'power2.out', overwrite: true
+        });
+      };
+      const leave = () => resetTilt(element);
+      element.addEventListener('pointermove', move, { passive: true });
+      element.addEventListener('pointerleave', leave);
+      cleanups.push(() => {
+        element.removeEventListener('pointermove', move);
+        element.removeEventListener('pointerleave', leave);
+        gsap.killTweensOf(element);
+        gsap.set(element, { clearProps: 'transform' });
+      });
+    };
+    tiltTargets().forEach(registerTilt);
+    const hero = root.querySelector<HTMLElement>('.hero-art');
+    if (hero) {
+      const onHeroMove = (event: PointerEvent) => {
+        if (!allow3D() || event.pointerType === 'touch') return;
+        const rect = hero.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width - .5;
+        const y = (event.clientY - rect.top) / rect.height - .5;
+        hero.style.setProperty('--pt-depth-x', String(x));
+        hero.style.setProperty('--pt-depth-y', String(y));
+      };
+      const onHeroLeave = () => {
+        hero.style.setProperty('--pt-depth-x', '0');
+        hero.style.setProperty('--pt-depth-y', '0');
+      };
+      hero.addEventListener('pointermove', onHeroMove, {passive:true});
+      hero.addEventListener('pointerleave', onHeroLeave);
+      cleanups.push(() => {
+        hero.removeEventListener('pointermove', onHeroMove);
+        hero.removeEventListener('pointerleave', onHeroLeave);
+      });
+    }
     const activeTimers = new Set<number>();
     const later = (fn: () => void, delay: number) => {
       const id = window.setTimeout(() => { activeTimers.delete(id); fn(); }, delay);
@@ -284,6 +345,12 @@ function selectProject(key: string){
   feature.setAttribute('data-watermark',p.watermark ?? p.title.toUpperCase());
   const highlights=p.highlights ?? p.details.slice(0,3).map((detail,index)=>({value:String(index+1).padStart(2,'0'),label:detail}));
   feature.innerHTML=`<div class="feature-top"><span class="feature-number">${String(projectIndex+1).padStart(2,'0')}</span><span class="feature-kicker">${p.n.split('/')[1].trim()}</span></div><h3>${p.title}</h3><p>${p.intro}</p><div class="metric-row">${highlights.slice(0,3).map(highlight=>`<div class="metric"><b>${highlight.value}</b><small>${highlight.label}</small></div>`).join('')}</div><button class="detail-link" data-open="${key}">Open engineering case study ↗</button>`;
+  if(!reduceMotion.matches) {
+    const nodes = Array.from(feature.querySelectorAll<HTMLElement>('.feature-top,.project-feature h3,.project-feature p,.metric-row,.detail-link'));
+    motionTweens.push(gsap.fromTo(nodes,{opacity:0,y:24,z:-40},{
+      opacity:1,y:0,z:0,duration:.6,stagger:.07,ease:'power3.out',clearProps:'transform,opacity'
+    }));
+  }
   const detailButton=qs<HTMLButtonElement>('#projectFeature [data-open]');
   listen(detailButton,'click',()=>showProjectDetails(key));
 }
@@ -307,6 +374,7 @@ panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButt
 
 
     return () => {
+      motionTweens.forEach((tween) => tween.kill());
       cleanups.forEach((cleanup) => cleanup());
       activeTimers.forEach((id) => window.clearTimeout(id));
       activeTimers.clear();
