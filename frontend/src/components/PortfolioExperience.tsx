@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
+import dynamic from "next/dynamic";
+const NeuralCore = dynamic(() => import("./NeuralCore").then(m=>m.NeuralCore), {ssr:false});
 
 export function PortfolioExperience() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -413,7 +415,7 @@ byId<HTMLButtonElement>('nextBtn').disabled=current===panels.length-1;
       
       <section className="panel active" id="identity" data-title="Identity"><div className="panel-inner hero-grid">
         <div><div className="eyebrow">01 / THE SIGNAL IS LIVE</div><h1 className="hero-name"><span>POOLA</span><span>TEJESH</span></h1><div className="roleline">AI/ML ENGINEER &nbsp;|&nbsp; GENERATIVE AI &nbsp;|&nbsp; AI SYSTEMS</div><p className="hero-quote">I build intelligent systems that move beyond notebooks and become useful, reliable products.</p><p className="bodycopy">Curious by nature. Engineering-minded by choice. I care about what happens after a model works: retrieval quality, security, performance, and the experience of the person using it.</p><div className="actions"><button className="btn" data-next="1">Explore my journey ↗</button><button className="btn alt" data-open="introStory">Why I chose AI</button><a className="btn alt" href="/Tejesh_Poola_AI_ENGG.pdf" target="_blank" rel="noreferrer">View résumé ↗</a></div></div>
-        <div className="hero-art neural-exhibit" aria-label="Neural systems illustration with ML, RAG, language models and cloud concepts"><div className="orbital"></div><div className="orbital o2"></div><div className="ai-core"><strong>AI</strong><span className="core-center-dot" aria-hidden="true"></span></div><div className="float-card fc1"><b>RAG</b>Grounded answers</div><div className="float-card fc2"><b>ML</b>Learning from data</div><div className="float-card fc3"><b>LLMs</b>Adaptable intelligence</div><div className="float-card fc4"><b>Cloud</b>Built to ship</div><i className="orbit-node on1"></i><i className="orbit-node on2"></i></div>
+        <div className="hero-art neural-exhibit" aria-label="Neural systems illustration with ML, RAG, language models and cloud concepts"><NeuralCore /><div className="orbital"></div><div className="orbital o2"></div><div className="ai-core"><strong>AI</strong><span className="core-center-dot" aria-hidden="true"></span></div><div className="float-card fc1"><b>RAG</b>Grounded answers</div><div className="float-card fc2"><b>ML</b>Learning from data</div><div className="float-card fc3"><b>LLMs</b>Adaptable intelligence</div><div className="float-card fc4"><b>Cloud</b>Built to ship</div><i className="orbit-node on1"></i><i className="orbit-node on2"></i></div>
       </div></section>
       
       <section className="panel" id="evolution" data-title="Evolution"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">02 / THE PERSON BEHIND THE SYSTEMS</div><h2 className="section-title">Not a straight line.<br /><em>A constant build.</em></h2></div><div className="mono">Past → Present → Next</div></div><div className="story-layout"><div className="timeline">
