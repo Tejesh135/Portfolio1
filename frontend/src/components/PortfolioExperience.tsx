@@ -85,6 +85,7 @@ if(hashIndex>=0){
 function go(i: number){
   const nextIndex=Math.max(0,Math.min(panels.length-1,i));
   if(nextIndex===current||navigationLocked)return;
+  if(!entered){portalAnimation?.kill();entered=true;clearIntroTimers();intro.classList.add('off','hidden');site.classList.add('ready');}
   navigationLocked=true;
   if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
   const previous=current;
@@ -120,15 +121,25 @@ function go(i: number){
       panel.setAttribute('aria-hidden','true');
     }
   });
-  nav.forEach((button,index)=>button.classList.toggle('active',index===nextIndex));
+  nav.forEach((button,index)=>{
+    button.classList.toggle('active',index===nextIndex);
+    if(index===nextIndex)button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+  });
   byId<HTMLElement>('counter').textContent=`${String(nextIndex+1).padStart(2,'0')} / 07`;
   byId<HTMLElement>('progressFill').style.width=`${((nextIndex+1)/7)*100}%`;
   byId<HTMLElement>('sectionLabel').textContent=(panels[nextIndex].dataset.title ?? '').toUpperCase();
   byId<HTMLButtonElement>('prevBtn').disabled=nextIndex===0;
   byId<HTMLButtonElement>('nextBtn').disabled=nextIndex===6;
 }
-nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
-listen<KeyboardEvent>(window,'keydown',e=>{if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return}const target=e.target as HTMLElement|null;if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();go(current+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1)}});
+nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));
+listen<HashChangeEvent>(window,'hashchange',()=>{
+  const destination=chapterSlugs.indexOf(location.hash.replace('#',''));
+  if(destination>=0)go(destination);
+});byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
+listen<KeyboardEvent>(window,'keydown',e=>{if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return}const target=e.target as HTMLElement|null;if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;if(e.key==='Home'){e.preventDefault();go(0);return}
+if(e.key==='End'){e.preventDefault();go(panels.length-1);return}
+if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();go(current+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1)}});
 let wheelLock=false;
 listen<WheelEvent>(byId('viewport'),'wheel',e=>{
   if(window.innerWidth<=900)return;
@@ -145,6 +156,7 @@ listen<WheelEvent>(byId('viewport'),'wheel',e=>{
     if(panelCanContinue)return;
     e.preventDefault();
     if(wheelLock)return;
+    if((movingDown&&current===panels.length-1)||(!movingDown&&current===0))return;
     wheelLock=true;
     go(current+(movingDown?1:-1));
     later(()=>wheelLock=false,1120);
@@ -153,6 +165,7 @@ listen<WheelEvent>(byId('viewport'),'wheel',e=>{
   if(Math.abs(e.deltaX)>25){
     e.preventDefault();
     if(wheelLock)return;
+    if((e.deltaX>0&&current===panels.length-1)||(e.deltaX<0&&current===0))return;
     wheelLock=true;
     go(current+(e.deltaX>0?1:-1));
     later(()=>wheelLock=false,1120);
@@ -335,7 +348,9 @@ qsa('[data-cert]').forEach(button=>listen(button,'click',()=>{
 }));
 byId('replayBtn').onclick=()=>{portalAnimation?.kill();gsap.set(intro,{clearProps:'opacity'});entered=false;introStarted=false;clearIntroTimers();site.classList.remove('ready');intro.classList.remove('hidden','off','portal-active');showIntroStage(0);startIntro()};
 listen<SubmitEvent>(byId('contactForm'),'submit',e=>{e.preventDefault();const f=e.currentTarget as HTMLFormElement;const name=(f.elements.namedItem('name') as HTMLInputElement).value.trim(),email=(f.elements.namedItem('email') as HTMLInputElement).value.trim(),reason=(f.elements.namedItem('reason') as HTMLSelectElement).value,msg=(f.elements.namedItem('message') as HTMLTextAreaElement).value.trim();if(!name||!email||!msg){byId('formStatus').textContent='Please complete the required fields.';return}let subject=encodeURIComponent(`Portfolio contact: ${reason}`);let body=encodeURIComponent(`Name: ${name}\nEmail: ${email}\nReason: ${reason}\n\n${msg}`);byId('formStatus').textContent='Your email app should open with the message pre-filled. Nothing is stored on this demo site.';window.location.href=`mailto:poolatejesh2006@gmail.com?subject=${subject}&body=${body}`});
-panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButtonElement>('prevBtn').disabled=true;byId<HTMLButtonElement>('nextBtn').disabled=false;
+panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==current)));
+byId<HTMLButtonElement>('prevBtn').disabled=current===0;
+byId<HTMLButtonElement>('nextBtn').disabled=current===panels.length-1;
 
 
     return () => {
