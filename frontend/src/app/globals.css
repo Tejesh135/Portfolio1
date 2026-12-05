@@ -805,3 +805,27 @@ body.portfolio-v2-active .recruiter-widget-panel{
 .ptv2-root .viewport{overscroll-behavior-x:none}
 .ptv2-root .panel{overscroll-behavior-x:none;overscroll-behavior-y:contain}
 body.portfolio-v2-active{overscroll-behavior-x:none}
+
+
+/* Remaining cinematic accents live on existing sections and keep the same layout. */
+.ptv2-root .panel[data-title="Skills"] .skill-card{transform-origin:50% 55%}
+.ptv2-root .panel[data-title="Skills"] .skill-card:hover{
+  background:linear-gradient(155deg,#fffaf2,#f0e0d2);
+}
+.ptv2-root .panel[data-title="Projects"] .project-feature{transform-origin:center center}
+.ptv2-root .panel[data-title="Social Presence"] .social-card{
+  transform-origin:center center;
+}
+.ptv2-root .panel[data-title="Connect"]{
+  isolation:isolate;
+}
+.ptv2-root .panel[data-title="Connect"]::before{
+  content:"";
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 82% 25%,rgba(107,35,42,.16),transparent 64%);
+  opacity:0;transition:opacity 1.2s ease;
+}
+.ptv2-root .panel[data-title="Connect"].active::before{opacity:1}
+@media(prefers-reduced-motion:reduce){
+ .ptv2-root .panel[data-title="Connect"]::before{transition:none}
+}
