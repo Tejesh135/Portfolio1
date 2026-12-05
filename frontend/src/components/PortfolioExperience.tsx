@@ -407,6 +407,11 @@ function selectProject(key: string){
   const highlights=p.highlights ?? p.details.slice(0,3).map((detail,index)=>({value:String(index+1).padStart(2,'0'),label:detail}));
   feature.innerHTML=`<div class="feature-top"><span class="feature-number">${String(projectIndex+1).padStart(2,'0')}</span><span class="feature-kicker">${p.n.split('/')[1].trim()}</span></div><h3>${p.title}</h3><p>${p.intro}</p><div class="metric-row">${highlights.slice(0,3).map(highlight=>`<div class="metric"><b>${highlight.value}</b><small>${highlight.label}</small></div>`).join('')}</div><button class="detail-link" data-open="${key}">Open engineering case study ↗</button>`;
   if(!reduceMotion.matches) {
+    // The selected original project panel comes into focus as a 3D coverflow card.
+    motionTweens.push(gsap.fromTo(feature,
+      {rotationY:-16,rotationX:4,scale:.93,opacity:.72},
+      {rotationY:-4,rotationX:0,scale:1,opacity:1,duration:.7,
+       ease:'power3.out',clearProps:'rotationY,rotationX,scale,opacity'}));
     const nodes = Array.from(feature.querySelectorAll<HTMLElement>('.feature-top,.project-feature h3,.project-feature p,.metric-row,.detail-link'));
     motionTweens.push(gsap.fromTo(nodes,{opacity:0,y:24,z:-40},{
       opacity:1,y:0,z:0,duration:.6,stagger:.07,ease:'power3.out',clearProps:'transform,opacity'
