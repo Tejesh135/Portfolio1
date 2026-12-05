@@ -28,7 +28,7 @@ export function PortfolioExperience() {
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
     const allow3D = () => !reduceMotion.matches && finePointer.matches;
     const tiltTargets = () => Array.from(root.querySelectorAll<HTMLElement>(
-      '.hero-art .ai-core, .hero-art .float-card, .story-note, .skill-card, .project-feature, .cert, .social-card'
+      '.story-note, .skill-card, .project-feature, .cert, .social-card'
     ));
     // Direct interaction with original DOM elements, not a replacement canvas or image.
     const resetTilt = (element: HTMLElement) => {
@@ -71,16 +71,36 @@ export function PortfolioExperience() {
         const y = (event.clientY - rect.top) / rect.height - .5;
         hero.style.setProperty('--pt-depth-x', String(x));
         hero.style.setProperty('--pt-depth-y', String(y));
+        // Drive the original neural object and its existing labels from the
+        // entire art zone, rather than only while hovering tiny individual nodes.
+        const core = hero.querySelector<HTMLElement>('.ai-core');
+        if(core) gsap.to(core,{
+          rotationY:x*48,rotationX:-y*38,z:65,
+          x:x*18,y:y*15,duration:.45,ease:'power2.out',overwrite:true
+        });
+        hero.querySelectorAll<HTMLElement>('.float-card').forEach((card,index)=>{
+          const direction=index%2===0?-1:1;
+          gsap.to(card,{
+            x:x*direction*(18+index*4),y:y*(18+index*3),
+            z:30+index*8,rotationY:x*direction*17,rotationX:-y*13,
+            duration:.55,ease:'power2.out',overwrite:true
+          });
+        });
       };
       const onHeroLeave = () => {
         hero.style.setProperty('--pt-depth-x', '0');
         hero.style.setProperty('--pt-depth-y', '0');
+        const pieces=hero.querySelectorAll<HTMLElement>('.ai-core,.float-card');
+        gsap.to(pieces,{x:0,y:0,z:0,rotationX:0,rotationY:0,duration:.7,
+          ease:'power3.out',overwrite:true,onComplete:()=>gsap.set(pieces,{clearProps:'transform'})});
       };
       hero.addEventListener('pointermove', onHeroMove, {passive:true});
       hero.addEventListener('pointerleave', onHeroLeave);
       cleanups.push(() => {
         hero.removeEventListener('pointermove', onHeroMove);
         hero.removeEventListener('pointerleave', onHeroLeave);
+        const pieces=hero.querySelectorAll<HTMLElement>('.ai-core,.float-card');
+        gsap.killTweensOf(pieces);
       });
     }
     const activeTimers = new Set<number>();
