@@ -730,3 +730,39 @@ body.portfolio-v2-active .recruiter-widget-panel{
    transform-style:flat;
  }
 }
+
+
+/* Visible 3D orbital depth — existing neural DOM, no image/canvas. */
+.ptv2-root .hero-art{
+ perspective:950px;
+ transform-style:preserve-3d;
+}
+.ptv2-root .hero-art .orbital,
+.ptv2-root .hero-art .orbital.o2 {
+ border:1px solid rgba(107,35,42,.45);
+ box-shadow:0 0 26px rgba(199,140,86,.22),inset 0 0 22px rgba(107,35,42,.1);
+ transform-style:preserve-3d;
+}
+.ptv2-root .hero-art .ai-core{
+ border:1px solid #ab7c5e;
+ box-shadow:18px 26px 52px rgba(81,39,31,.33),0 0 55px rgba(199,140,86,.3);
+}
+@media(min-width:901px) and (prefers-reduced-motion:no-preference){
+ .ptv2-root .panel.active .hero-art .orbital{
+  animation:pt-orbit-3d 12s linear infinite!important;
+ }
+ .ptv2-root .panel.active .hero-art .orbital.o2{
+  animation:pt-orbit-3d-reverse 15s linear infinite!important;
+ }
+ .ptv2-root .panel.active .float-card{
+  box-shadow:0 18px 35px rgba(69,37,28,.25);
+ }
+}
+@keyframes pt-orbit-3d{
+ from{transform:rotateX(65deg) rotateZ(0deg)}
+ to{transform:rotateX(65deg) rotateZ(360deg)}
+}
+@keyframes pt-orbit-3d-reverse{
+ from{transform:rotateY(66deg) rotateZ(360deg)}
+ to{transform:rotateY(66deg) rotateZ(0deg)}
+}
