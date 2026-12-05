@@ -340,8 +340,8 @@ listen<TouchEvent>(vp,'touchmove',event=>{
     if(touchAxis==='vertical'&&scrub===0&&canRead(panels[current],dy))touchReading=true;
   }
   touchX=touch.clientX;touchY=touch.clientY;
-  if(touchReading)return;
   if(event.cancelable)event.preventDefault();
+  if(touchReading){panels[current].scrollTop+=dy;return;}
   if(readingGesture)return;
   touchDelta=touchAxis==='horizontal'?dx:dy;
   addScroll(touchDelta*1.5);
