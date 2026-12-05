@@ -103,7 +103,6 @@ export function PortfolioExperience() {
           return;
         }
         orbitFrozen=false;
-        const dt=orbitLast ? Math.min(50,now-orbitLast) : 0;
         orbitLast=now;
         if(now-orbitElapsed<24)return; // ~40fps, inexpensive DOM-only animation
         const time=now/1000;
@@ -117,12 +116,11 @@ export function PortfolioExperience() {
           const x=Math.cos(angle)*radiusX;
           const y=depth*radiusY;
           const scale=0.89+(depth+1)*.095;
-          gsap.set(p,{x:x+targetX*(index+1)*2,y:y+targetY*(index+1)*2,
+          gsap.set(p,{xPercent:-50,yPercent:-50,x:x+targetX*(index+1)*2,y:y+targetY*(index+1)*2,
             z:depth*35,scale,rotationX:0,rotationY:0,force3D:true});
           p.style.zIndex=depth>0?'6':'2';
         });
         orbitElapsed=now;
-        void dt;
       };
       orbitFrame=window.requestAnimationFrame(tick);
       hero.addEventListener('pointermove',onHeroMove,{passive:true});
