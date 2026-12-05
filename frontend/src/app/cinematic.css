@@ -91,3 +91,8 @@
 .exhibit-next{margin-top:45px;padding:36px 0;border-top:1px solid #b9a391;display:flex;justify-content:space-between;align-items:center;gap:20px}
 .exhibit-next a{font:italic 28px 'Playfair Display',serif;text-decoration:none;color:#6b232a}
 @media(max-width:760px){.exhibit-hero{grid-template-columns:1fr;min-height:0;padding-top:65px;gap:10px}.exhibit-art{height:200px}.exhibit-ring{width:180px;height:180px}.exhibit-ring.ring-two{width:130px;height:130px}.exhibit-symbol{font-size:100px}.exhibit-columns{grid-template-columns:1fr}.exhibit-utility span:nth-child(2){display:none}.exhibit-container{width:min(100% - 32px,1220px)}.exhibit-cover{height:280px}.exhibit-gallery>div{grid-template-columns:1fr}.exhibit-next{flex-direction:column;align-items:flex-start}.exhibit-architecture{padding:25px}}
+
+.ptv2-root .pt-neural-canvas{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.85;mask-image:radial-gradient(circle at center,#000 22%,transparent 74%)}
+.ptv2-root .neural-exhibit>.ai-core,.ptv2-root .neural-exhibit>.float-card{z-index:2}
+.ptv2-root .neural-exhibit>.orbital,.ptv2-root .neural-exhibit>.orbit-node{z-index:1}
+@media(max-width:560px){.ptv2-root .pt-neural-canvas{opacity:.5}}
