@@ -186,10 +186,10 @@ html {
 .ptv2-root .track{transition:transform 1120ms cubic-bezier(.16,.84,.2,1);transform-style:preserve-3d;}
 .ptv2-root .panel{backface-visibility:hidden;transform:translateZ(-95px) scale(.94);filter:saturate(.88);transition:transform 1120ms cubic-bezier(.16,.84,.2,1),opacity 850ms ease,filter 850ms ease;}
 .ptv2-root .panel.active{transform:translateZ(0) rotateY(0) scale(1);filter:none;}
-.ptv2-root .panel.entering-forward{transform:translateZ(-180px) rotateY(25deg) scale(.87);opacity:.12;filter:blur(3px) saturate(.7);}
-.ptv2-root .panel.entering-backward{transform:translateZ(-180px) rotateY(-25deg) scale(.87);opacity:.12;filter:blur(3px) saturate(.7);}
-.ptv2-root .panel.leaving-forward{transform:translateZ(-170px) rotateY(-22deg) scale(.88);opacity:.12;filter:blur(3px) saturate(.7);}
-.ptv2-root .panel.leaving-backward{transform:translateZ(-170px) rotateY(22deg) scale(.88);opacity:.12;filter:blur(3px) saturate(.7);}
+.ptv2-root .panel.entering-forward{transform:translateZ(-180px) rotateY(-25deg) scale(.87);opacity:.12;filter:blur(3px) saturate(.7);}
+.ptv2-root .panel.entering-backward{transform:translateZ(-180px) rotateY(25deg) scale(.87);opacity:.12;filter:blur(3px) saturate(.7);}
+.ptv2-root .panel.leaving-forward{transform:translateZ(-170px) rotateY(22deg) scale(.88);opacity:.12;filter:blur(3px) saturate(.7);}
+.ptv2-root .panel.leaving-backward{transform:translateZ(-170px) rotateY(-22deg) scale(.88);opacity:.12;filter:blur(3px) saturate(.7);}
 .ptv2-root .future-vision{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:19px;padding-top:16px;border-top:1px solid #bea894;}
 .ptv2-root .future-vision>div{min-width:0;}.ptv2-root .vision-label{display:block;font:8px var(--mono);letter-spacing:.14em;color:var(--wine);margin-bottom:7px;}.ptv2-root .future-vision strong{display:block;font:18px var(--serif);color:var(--ink);margin-bottom:5px;}.ptv2-root .future-vision p{font-size:11px;line-height:1.5;color:var(--muted);margin:0;}
 @keyframes fullBleedNoise{0%{transform:translate(0,0) scale(1.02);background-position:0 0,0 0,0 0,0 0,0 0;}20%{transform:translate(-1.2%,.4%) scale(1.04);background-position:0 4px,7px 0,8px 6px,4px 9px,0 0;}40%{transform:translate(.9%,-.6%) scale(1.01);background-position:0 1px,3px 0,12px 3px,10px 4px,0 0;}60%{transform:translate(-.5%,.8%) scale(1.03);background-position:0 5px,10px 0,4px 11px,13px 1px,0 0;}100%{transform:translate(.7%,-.4%) scale(1.02);background-position:0 2px,2px 0,9px 2px,5px 8px,0 0;}}
@@ -510,22 +510,22 @@ body.portfolio-v2-active .recruiter-widget-panel{
     filter 820ms ease;
 }
 .ptv2-root .panel.entering-forward{
-  transform:translateZ(-150px) rotateY(17deg) scale(.91);
-  opacity:.18;
-  filter:blur(1.5px) saturate(.8);
-}
-.ptv2-root .panel.entering-backward{
   transform:translateZ(-150px) rotateY(-17deg) scale(.91);
   opacity:.18;
   filter:blur(1.5px) saturate(.8);
 }
+.ptv2-root .panel.entering-backward{
+  transform:translateZ(-150px) rotateY(17deg) scale(.91);
+  opacity:.18;
+  filter:blur(1.5px) saturate(.8);
+}
 .ptv2-root .panel.leaving-forward{
-  transform:translateZ(-135px) rotateY(-15deg) scale(.92);
+  transform:translateZ(-135px) rotateY(15deg) scale(.92);
   opacity:.16;
   filter:blur(1.5px) saturate(.8);
 }
 .ptv2-root .panel.leaving-backward{
-  transform:translateZ(-135px) rotateY(15deg) scale(.92);
+  transform:translateZ(-135px) rotateY(-15deg) scale(.92);
   opacity:.16;
   filter:blur(1.5px) saturate(.8);
 }
@@ -543,22 +543,22 @@ body.portfolio-v2-active .recruiter-widget-panel{
       filter 760ms ease;
   }
   .ptv2-root .panel.entering-forward{
-    transform:translateZ(-90px) rotateY(10deg) scale(.95);
-    opacity:.24;
-    filter:blur(.6px);
-  }
-  .ptv2-root .panel.entering-backward{
     transform:translateZ(-90px) rotateY(-10deg) scale(.95);
     opacity:.24;
     filter:blur(.6px);
   }
+  .ptv2-root .panel.entering-backward{
+    transform:translateZ(-90px) rotateY(10deg) scale(.95);
+    opacity:.24;
+    filter:blur(.6px);
+  }
   .ptv2-root .panel.leaving-forward{
-    transform:translateZ(-80px) rotateY(-9deg) scale(.96);
+    transform:translateZ(-80px) rotateY(9deg) scale(.96);
     opacity:.2;
     filter:blur(.6px);
   }
   .ptv2-root .panel.leaving-backward{
-    transform:translateZ(-80px) rotateY(9deg) scale(.96);
+    transform:translateZ(-80px) rotateY(-9deg) scale(.96);
     opacity:.2;
     filter:blur(.6px);
   }
@@ -615,4 +615,10 @@ body.portfolio-v2-active .recruiter-widget-panel{
   .ptv2-root .story-author img{width:58px;height:70px}
   .ptv2-root .story-author strong{font-size:19px}
   .ptv2-root .project-feature:after{font-size:clamp(48px,13vw,84px);right:-4px}
+}
+
+
+/* Reverse the physical panel order so advancing sections travels right. */
+.ptv2-root .track {
+  flex-direction: row-reverse;
 }
