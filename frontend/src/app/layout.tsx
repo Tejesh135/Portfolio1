@@ -20,13 +20,13 @@ export const metadata: Metadata = {
     title: "Poola Tejesh | AI/ML Engineer · Generative AI · AI Systems",
     description: "AI/ML Engineer focused on Generative AI, retrieval systems, agentic workflows and practical intelligent products.",
     siteName: "Poola Tejesh — Engineering Journey",
-    images: [{ url: "/Tejesh_photo.jpg", width: 800, height: 600, alt: "Poola Tejesh — AI/ML Engineer" }],
+    images: [{ url: "/Tejesh_P.png", width: 800, height: 600, alt: "Poola Tejesh — AI/ML Engineer" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tejesh | Python Developer, Data Scientist & Data Analyst",
-    description: "I build intelligent systems, machine learning solutions, and scalable applications that solve real-world problems.",
-    images: ["/Tejesh_photo.jpg"],
+    title: "Poola Tejesh | AI/ML Engineer · Generative AI · AI Systems",
+    description: "AI/ML Engineer focused on Generative AI, retrieval systems, agentic workflows and practical intelligent products.",
+    images: ["/Tejesh_P.png"],
   },
 };
 
