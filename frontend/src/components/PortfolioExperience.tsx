@@ -167,126 +167,188 @@ function enter(){
 }
 function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),650));introTimers.push(later(()=>showIntroStage(2),1550));introTimers.push(later(()=>{if(!entered)enter()},3150));}
 listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
-function go(i: number){
-  const nextIndex=Math.max(0,Math.min(panels.length-1,i));
-  if(nextIndex===current||navigationLocked)return;
-  navigationLocked=true;
-  if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
-  const previous=current;
-  const direction=nextIndex>previous?'forward':'backward';
-  const oldPanel=panels[previous];
-  const nextPanel=panels[nextIndex];
-  oldPanel.classList.remove('active','entering-forward','entering-backward');
-  oldPanel.classList.add(`leaving-${direction}`);
-  nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');
-  nextPanel.classList.add(`entering-${direction}`);
-  current=nextIndex;
-  track.style.transform=`translate3d(${nextIndex*100}vw,0,0)`;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    nextPanel.classList.add('active');
-    nextPanel.classList.remove(`entering-${direction}`);
-  }));
-  navigationReleaseTimer=later(()=>{
-    navigationLocked=false;
-    navigationReleaseTimer=null;
-    oldPanel.classList.remove('leaving-forward','leaving-backward');
-    panels.forEach((panel,index)=>panel.setAttribute('aria-hidden',String(index!==nextIndex)));
-  },980);
-  panels.forEach((panel,index)=>{
-    if(index!==previous&&index!==nextIndex){
-      panel.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');
-      panel.setAttribute('aria-hidden','true');
-    }
+// Continuous, reversible chapter scrubbing. The original track is row-reversed,
+// so positive translateX is intentional. No change to the existing page layout.
+const vp=byId('viewport');
+let scrub=0;
+let scrubDirection=0;
+let scrubNeighbor=-1;
+let lastWheel=0;
+let readingGesture=false;
+let touchReading=false;
+const navClasses=['active','entering-forward','entering-backward','leaving-forward','leaving-backward'];
+function updateNavigation(){
+  nav.forEach((button,index)=>{
+    button.classList.toggle('active',index===current);
+    if(index===current)button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
   });
-  nav.forEach((button,index)=>button.classList.toggle('active',index===nextIndex));
-  byId<HTMLElement>('counter').textContent=`${String(nextIndex+1).padStart(2,'0')} / 07`;
-  byId<HTMLElement>('progressFill').style.width=`${((nextIndex+1)/7)*100}%`;
-  byId<HTMLElement>('sectionLabel').textContent=(panels[nextIndex].dataset.title ?? '').toUpperCase();
-  byId<HTMLButtonElement>('prevBtn').disabled=nextIndex===0;
-  byId<HTMLButtonElement>('nextBtn').disabled=nextIndex===6;
+  byId<HTMLElement>('counter').textContent=`${String(current+1).padStart(2,'0')} / 07`;
+  byId<HTMLElement>('progressFill').style.width=`${((current+1)/panels.length)*100}%`;
+  byId<HTMLElement>('sectionLabel').textContent=(panels[current].dataset.title ?? '').toUpperCase();
+  byId<HTMLButtonElement>('prevBtn').disabled=current===0;
+  byId<HTMLButtonElement>('nextBtn').disabled=current===panels.length-1;
 }
-nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
-listen<KeyboardEvent>(window,'keydown',e=>{if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return}const target=e.target as HTMLElement|null;if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();go(current+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1)}});
-let wheelLock=false;
-listen<WheelEvent>(byId('viewport'),'wheel',e=>{
-  if(window.innerWidth<=900)return;
-  const target=e.target as HTMLElement|null;
-  if(target?.closest('input,textarea,select,[contenteditable="true"],#modal'))return;
-  const activePanel=panels[current];
-  const vertical=Math.abs(e.deltaY)>=Math.abs(e.deltaX);
-  if(vertical&&Math.abs(e.deltaY)>0){
-    const hasVerticalOverflow=activePanel.scrollHeight>activePanel.clientHeight+2;
-    const atTop=activePanel.scrollTop<=1;
-    const atBottom=activePanel.scrollTop+activePanel.clientHeight>=activePanel.scrollHeight-2;
-    const movingDown=e.deltaY>0;
-    const panelCanContinue=hasVerticalOverflow&&((movingDown&&!atBottom)||(!movingDown&&!atTop));
-    if(panelCanContinue)return;
-    e.preventDefault();
-    if(wheelLock)return;
-    // Scroll within long chapters first; once their content boundary is
-    // reached, the next deliberate wheel gesture can advance horizontally.
-    // Never pass overscroll to the browser at the two end chapters.
-    if((movingDown && current===panels.length-1) || (!movingDown && current===0))return;
-    wheelLock=true;
-    go(current+(movingDown?1:-1));
-    later(()=>wheelLock=false,1120);
+function clearScrub(){
+  scrub=0;scrubDirection=0;scrubNeighbor=-1;
+  track.classList.remove('pt-scrubbing');
+  panels.forEach((panel,index)=>{
+    panel.style.removeProperty('transform');
+    panel.style.removeProperty('opacity');
+    panel.style.removeProperty('filter');
+    panel.classList.remove('pt-scrub-panel',...navClasses);
+    panel.classList.toggle('active',index===current);
+    panel.setAttribute('aria-hidden',String(index!==current));
+    panel.inert=index!==current;
+  });
+}
+function go(i:number,immediate=false){
+  const nextIndex=Math.max(0,Math.min(panels.length-1,i));
+  if(navigationLocked&&!immediate)return;
+  const previous=current;
+  if(nextIndex===current&&scrub===0)return;
+  if(navigationReleaseTimer!==null)window.clearTimeout(navigationReleaseTimer);
+  current=nextIndex;
+  const wasScrubbing=track.classList.contains('pt-scrubbing');
+  clearScrub();
+  if(immediate||reduceMotion.matches){
+    track.classList.add('pt-scrubbing');
+    track.style.transform=`translate3d(${current*100}vw,0,0)`;
+    updateNavigation();
+    navigationLocked=false;
     return;
   }
-  if(Math.abs(e.deltaX)>25){
-    e.preventDefault();
-    if(wheelLock)return;
-    if((e.deltaX>0 && current===panels.length-1) || (e.deltaX<0 && current===0))return;
-    wheelLock=true;
-    go(current+(e.deltaX>0?1:-1));
-    later(()=>wheelLock=false,1120);
+  // Explicit navigation controls retain the original smooth page turn.
+  const direction=nextIndex>previous?'forward':'backward';
+  if(!wasScrubbing&&previous!==current){
+    panels[previous].classList.add(`leaving-${direction}`);
+    panels[current].classList.add(`entering-${direction}`);
+    requestAnimationFrame(()=>panels[current].classList.remove(`entering-${direction}`));
   }
+  track.style.transform=`translate3d(${current*100}vw,0,0)`;
+  updateNavigation();
+  navigationLocked=true;
+  navigationReleaseTimer=later(()=>{
+    navigationLocked=false;navigationReleaseTimer=null;
+    panels.forEach(p=>p.classList.remove('leaving-forward','leaving-backward'));
+  },980);
+}
+function paintScrub(){
+  const next=current+scrubDirection;
+  if(next<0||next>=panels.length||!scrubDirection)return;
+  if(scrubNeighbor!==next){
+    if(scrubNeighbor>=0){
+      const old=panels[scrubNeighbor];
+      old.classList.remove('pt-scrub-panel');
+      old.style.removeProperty('transform');old.style.removeProperty('opacity');old.style.removeProperty('filter');
+    }
+    scrubNeighbor=next;
+  }
+  const p=Math.min(1,Math.max(0,scrub));
+  const outgoing=panels[current],incoming=panels[next];
+  track.classList.add('pt-scrubbing');
+  track.style.transform=`translate3d(${(current+scrubDirection*p)*100}vw,0,0)`;
+  [outgoing,incoming].forEach(panel=>{panel.classList.add('pt-scrub-panel');panel.style.filter='none';});
+  const dir=scrubDirection;
+  outgoing.style.transform=`translateZ(${-70*p}px) rotateY(${dir*12*p}deg) scale(${1-.035*p})`;
+  incoming.style.transform=`translateZ(${-70*(1-p)}px) rotateY(${-dir*12*(1-p)}deg) scale(${1-.035*(1-p)})`;
+  outgoing.style.opacity=String(1-.22*p);
+  incoming.style.opacity=String(.78+.22*p);
+  byId<HTMLElement>('progressFill').style.width=`${((current+1+dir*p)/panels.length)*100}%`;
+}
+function addScroll(delta:number){
+  if(!entered||navigationLocked||Math.abs(delta)<.01)return;
+  const direction=delta>0?1:-1;
+  if(!scrubDirection){
+    if(current+direction<0||current+direction>=panels.length)return;
+    scrubDirection=direction;
+  }
+  const distance=Math.max(280,Math.min(680,vp.clientWidth*.52));
+  scrub+=delta*scrubDirection/distance;
+  if(scrub<=0){
+    clearScrub();
+    track.classList.add('pt-scrubbing');
+    track.style.transform=`translate3d(${current*100}vw,0,0)`;
+    updateNavigation();return;
+  }
+  if(scrub>=1){
+    go(current+scrubDirection,true);
+    // One gesture cannot carry its momentum across multiple chapters.
+    readingGesture=true;return;
+  }
+  if(reduceMotion.matches){
+    // Keep text and page still until enough input has accumulated.
+    return;
+  }
+  paintScrub();
+}
+function canRead(panel:HTMLElement,delta:number){
+  return panel.scrollHeight>panel.clientHeight+2 &&
+    (delta>0?panel.scrollTop+panel.clientHeight<panel.scrollHeight-2:panel.scrollTop>2);
+}
+nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));
+byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);
+byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);
+qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
+listen<KeyboardEvent>(window,'keydown',e=>{
+  if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return;}
+  const target=e.target as HTMLElement|null;
+  if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;
+  if(!entered)return;
+  const forward=['ArrowRight','ArrowDown','PageDown'].includes(e.key);
+  const backward=['ArrowLeft','ArrowUp','PageUp'].includes(e.key);
+  if(!forward&&!backward)return;
+  const vertical=['ArrowDown','ArrowUp','PageDown','PageUp'].includes(e.key);
+  if(vertical&&scrub===0&&canRead(panels[current],forward?1:-1))return;
+  e.preventDefault();go(current+(forward?1:-1));
+});
+listen<WheelEvent>(vp,'wheel',e=>{
+  if(!entered||e.ctrlKey)return;
+  const target=e.target as HTMLElement|null;
+  if(target?.closest('input,textarea,select,[contenteditable="true"],#modal'))return;
+  if(byId('modal').classList.contains('show'))return;
+  const now=performance.now();
+  if(now-lastWheel>180)readingGesture=false;
+  lastWheel=now;
+  const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+  const raw=horizontal?e.deltaX:e.deltaY;
+  const delta=raw*(e.deltaMode===1?16:e.deltaMode===2?vp.clientHeight:1);
+  if(!horizontal&&scrub===0&&canRead(panels[current],delta)){
+    readingGesture=true;return; // native reading, including trackpad momentum
+  }
+  if(e.cancelable)e.preventDefault();
+  if(readingGesture||navigationLocked)return;
+  addScroll(delta);
 },{passive:false});
-const vp=byId('viewport');
-let touchStartX=0,touchStartY=0,touchStartTime=0,touchAxis:'horizontal'|'vertical'|null=null,touchIsInteractive=false;
+let touchX=0,touchY=0,touchAxis:'horizontal'|'vertical'|null=null,touchIsInteractive=false;
+let touchDelta=0;
 const swipeIgnoredTargets='a,button,input,textarea,select,label,[role="button"],[contenteditable="true"],#modal';
 listen<TouchEvent>(vp,'touchstart',event=>{
-  const touch=event.changedTouches[0];
-  if(!touch)return;
-  touchStartX=touch.clientX;
-  touchStartY=touch.clientY;
-  touchStartTime=performance.now();
-  touchAxis=null;
+  if(event.touches.length!==1){touchIsInteractive=true;return;}
+  const touch=event.touches[0];
+  touchX=touch.clientX;touchY=touch.clientY;touchAxis=null;touchDelta=0;
+  touchReading=false;readingGesture=false;
   touchIsInteractive=event.target instanceof Element&&Boolean(event.target.closest(swipeIgnoredTargets));
 },{passive:true});
 listen<TouchEvent>(vp,'touchmove',event=>{
-  if(touchIsInteractive)return;
-  const touch=event.changedTouches[0];
-  if(!touch)return;
-  const dx=touch.clientX-touchStartX;
-  const dy=touch.clientY-touchStartY;
-  if(!touchAxis&&Math.max(Math.abs(dx),Math.abs(dy))>12){
+  if(!entered||touchIsInteractive||event.touches.length!==1)return;
+  const touch=event.touches[0];
+  const dx=touchX-touch.clientX,dy=touchY-touch.clientY;
+  if(!touchAxis){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
     touchAxis=Math.abs(dx)>Math.abs(dy)*1.18?'horizontal':'vertical';
+    if(touchAxis==='vertical'&&scrub===0&&canRead(panels[current],dy))touchReading=true;
   }
-  if(touchAxis==='horizontal'&&event.cancelable)event.preventDefault();
+  touchX=touch.clientX;touchY=touch.clientY;
+  if(touchReading)return;
+  if(event.cancelable)event.preventDefault();
+  if(readingGesture)return;
+  touchDelta=touchAxis==='horizontal'?dx:dy;
+  addScroll(touchDelta*1.5);
 },{passive:false});
-listen<TouchEvent>(vp,'touchend',event=>{
-  if(touchIsInteractive||touchAxis!=='horizontal')return;
-  const touch=event.changedTouches[0];
-  if(!touch)return;
-  const dx=touch.clientX-touchStartX;
-  const duration=Math.max(1,performance.now()-touchStartTime);
-  const distance=Math.abs(dx);
-  const velocity=distance/duration;
-  const threshold=Math.min(112,Math.max(54,vp.clientWidth*.14));
-  if(distance>=threshold||(distance>=28&&velocity>=.42)){
-    const direction=dx<0?1:-1;
-    if((direction>0 && current===panels.length-1) || (direction<0 && current===0)){
-      touchAxis=null;
-      return; // absorb end-of-journey swipes
-    }
-    go(current+direction);
-  }
-  touchAxis=null;
-},{passive:true});
-listen<TouchEvent>(vp,'touchcancel',()=>{
-  touchAxis=null;
-  touchIsInteractive=false;
-},{passive:true});
+listen<TouchEvent>(vp,'touchend',()=>{touchAxis=null;touchReading=false;},{passive:true});
+listen<TouchEvent>(vp,'touchcancel',()=>{touchAxis=null;touchReading=false;touchIsInteractive=false;},{passive:true});
+clearScrub();updateNavigation();
 // Project details
 type ProjectDetail = { n:string; title:string; intro:string; problem:string; approach:string; stack:string; details:string[]; future:string; link?:string; linkLabel?:string; watermark?:string; highlights?:Array<{value:string;label:string}>; note:string };
 const projects: Record<string, ProjectDetail> = {
