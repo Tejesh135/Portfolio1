@@ -47,7 +47,7 @@ export function RecruiterWidget() {
         initial={{ opacity: 0, x: -50 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -50 }}
-        className="fixed top-24 left-6 w-[350px] max-h-[80vh] overflow-y-auto bg-black/95 backdrop-blur-2xl border border-blue-500/30 rounded-3xl p-6 shadow-[0_0_40px_rgba(0,0,0,0.8)] z-40 scrollbar-hide"
+        className="recruiter-widget-panel fixed top-24 left-6 w-[350px] max-h-[80vh] overflow-y-auto bg-black/95 backdrop-blur-2xl border border-blue-500/30 rounded-3xl p-6 shadow-[0_0_40px_rgba(0,0,0,0.8)] z-40 scrollbar-hide"
       >
         <div className="flex items-center gap-3 mb-6 border-b border-white/10 pb-4">
           <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
