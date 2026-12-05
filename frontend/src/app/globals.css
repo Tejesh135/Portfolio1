@@ -766,3 +766,42 @@ body.portfolio-v2-active .recruiter-widget-panel{
  from{transform:rotateY(66deg) rotateZ(360deg)}
  to{transform:rotateY(66deg) rotateZ(0deg)}
 }
+
+
+/* Solar-system interaction: the original AI tile remains the central sun.
+   Original RAG/ML/LLMs/Cloud DOM cards become elliptical orbiting planets. */
+.ptv2-root .hero-art{position:relative;perspective:1050px;isolation:isolate}
+.ptv2-root .hero-art .ai-core{position:relative;z-index:5;pointer-events:none}
+.ptv2-root .hero-art .orbital,
+.ptv2-root .hero-art .orbital.o2{pointer-events:none;z-index:1}
+.ptv2-root .hero-art .float-card{
+  position:absolute;
+  left:50%;top:50%;right:auto;bottom:auto;
+  margin:0;
+  min-width:115px;
+  z-index:3;
+  pointer-events:auto;
+  backface-visibility:visible;
+  will-change:transform;
+}
+.ptv2-root .hero-art .float-card:hover{
+  box-shadow:0 18px 42px rgba(107,35,42,.35);
+}
+.ptv2-root .hero-art .orbit-node{pointer-events:none;opacity:.55}
+@media(max-width:900px){
+  .ptv2-root .hero-art .float-card{min-width:0;max-width:125px}
+}
+@media(max-width:600px){
+  .ptv2-root .hero-art .float-card{max-width:100px}
+  .ptv2-root .hero-art .float-card b{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ptv2-root .hero-art .float-card{position:absolute;left:auto;top:auto}
+  .ptv2-root .hero-art .fc1{left:0;top:5%}
+  .ptv2-root .hero-art .fc2{right:0;left:auto;top:12%}
+  .ptv2-root .hero-art .fc3{left:0;bottom:5%;top:auto}
+  .ptv2-root .hero-art .fc4{right:0;left:auto;bottom:5%;top:auto}
+}
+.ptv2-root .viewport{overscroll-behavior-x:none}
+.ptv2-root .panel{overscroll-behavior-x:none;overscroll-behavior-y:contain}
+body.portfolio-v2-active{overscroll-behavior-x:none}
