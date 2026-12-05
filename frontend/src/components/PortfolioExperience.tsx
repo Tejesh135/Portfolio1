@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useStore } from "@/store/useStore";
 
 export function PortfolioExperience() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -62,7 +61,7 @@ function go(i: number){
   nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');
   nextPanel.classList.add(`entering-${direction}`);
   current=nextIndex;
-  track.style.transform=`translate3d(${-nextIndex*100}vw,0,0)`;
+  track.style.transform=`translate3d(${nextIndex*100}vw,0,0)`;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     nextPanel.classList.add('active');
     nextPanel.classList.remove(`entering-${direction}`);
@@ -297,10 +296,6 @@ byId('replayBtn').onclick=()=>{entered=false;introStarted=false;clearIntroTimers
 listen<SubmitEvent>(byId('contactForm'),'submit',e=>{e.preventDefault();const f=e.currentTarget as HTMLFormElement;const name=(f.elements.namedItem('name') as HTMLInputElement).value.trim(),email=(f.elements.namedItem('email') as HTMLInputElement).value.trim(),reason=(f.elements.namedItem('reason') as HTMLSelectElement).value,msg=(f.elements.namedItem('message') as HTMLTextAreaElement).value.trim();if(!name||!email||!msg){byId('formStatus').textContent='Please complete the required fields.';return}let subject=encodeURIComponent(`Portfolio contact: ${reason}`);let body=encodeURIComponent(`Name: ${name}\nEmail: ${email}\nReason: ${reason}\n\n${msg}`);byId('formStatus').textContent='Your email app should open with the message pre-filled. Nothing is stored on this demo site.';window.location.href=`mailto:poolatejesh2006@gmail.com?subject=${subject}&body=${body}`});
 panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButtonElement>('prevBtn').disabled=true;byId<HTMLButtonElement>('nextBtn').disabled=false;
 
-listen(byId('aiAssistantBtn'),'click',()=>window.dispatchEvent(new Event('open-ai-chat')));
-listen(byId('recruiterToggleBtn'),'click',()=>useStore.getState().toggleRecruiterMode());
-const syncRecruiterButton=()=>{const active=useStore.getState().isRecruiterMode;byId('recruiterToggleBtn').setAttribute('aria-pressed',String(active));byId('recruiterToggleBtn').classList.toggle('active',active)};
-const unsubscribeRecruiter=useStore.subscribe(syncRecruiterButton);cleanups.push(unsubscribeRecruiter);syncRecruiterButton();
 
     return () => {
       cleanups.forEach((cleanup) => cleanup());
@@ -345,9 +340,6 @@ const unsubscribeRecruiter=useStore.subscribe(syncRecruiterButton);cleanups.push
   <header className="topbar"><div className="brand"><span className="brand-mark">PT</span> POOLA TEJESH</div><div className="top-meta">AI/ML ENGINEER &nbsp; | &nbsp; GENERATIVE AI &nbsp; | &nbsp; AI SYSTEMS</div><div className="header-tools">
     <a className="nav-btn utility-link" href="/Tejesh_Poola_AI_ENGG.pdf" target="_blank" rel="noreferrer" aria-label="Open résumé">↓ <span className="utility-label">RÉSUMÉ</span></a>
     <a className="nav-btn utility-link" href="/booking" aria-label="Schedule a conversation">↗ <span className="utility-label">BOOK A MEETING</span></a>
-    <a className="nav-btn utility-link" href="/interview" aria-label="Open AI interview">◉ <span className="utility-label">AI INTERVIEW</span></a>
-    <button className="nav-btn utility-link" id="aiAssistantBtn" type="button" aria-label="Open AI assistant">✳ <span className="utility-label">ASK AI</span></button>
-    <button className="nav-btn utility-link" id="recruiterToggleBtn" type="button" aria-label="Toggle recruiter mode" aria-pressed="false">◎ <span className="utility-label">RECRUITER MODE</span></button>
     <button className="nav-btn utility-link" id="replayBtn" type="button" title="Replay television intro" aria-label="Replay television intro">↺ <span className="utility-label">REPLAY INTRO</span></button>
   </div></header>
   <nav className="mainnav" aria-label="Portfolio sections" id="mainnav">
