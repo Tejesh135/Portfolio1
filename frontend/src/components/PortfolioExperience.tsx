@@ -75,7 +75,7 @@ listen(byId('skipBtn'),'click',()=>{portalAnimation?.kill();gsap.set(intro,{clea
 const hashIndex=chapterSlugs.indexOf(location.hash.replace('#',''));
 if(hashIndex>=0){
   entered=true;current=hashIndex;intro.classList.add('off','hidden');site.classList.add('ready');
-  track.style.transform=`translate3d(-${hashIndex*100}vw,0,0)`;
+  track.style.transform=`translate3d(${hashIndex*100}vw,0,0)`;
   panels.forEach((panel,i)=>{panel.classList.toggle('active',i===hashIndex);panel.setAttribute('aria-hidden',String(i!==hashIndex));});
   nav.forEach((b,i)=>b.classList.toggle('active',i===hashIndex));
   byId<HTMLElement>('counter').textContent=`${String(hashIndex+1).padStart(2,'0')} / 07`;
@@ -100,9 +100,9 @@ function go(i: number){
   nextPanel.classList.add(`entering-${direction}`);
   current=nextIndex;
   chapterAnimation?.kill();
-  if(reduceMotion.matches){track.style.transform=`translate3d(-${nextIndex*100}vw,0,0)`;}
+  if(reduceMotion.matches){track.style.transform=`translate3d(${nextIndex*100}vw,0,0)`;}
   else {
-    chapterAnimation=gsap.to(track,{x:`-${nextIndex*100}vw`,duration:.88,ease:'power3.inOut',overwrite:true});
+    chapterAnimation=gsap.to(track,{x:`${nextIndex*100}vw`,duration:.88,ease:'power3.inOut',overwrite:true});
     gsap.fromTo(nextPanel,{rotationY:direction==='forward'?7:-7,scale:.965},{rotationY:0,scale:1,duration:.9,ease:'power3.out',overwrite:true});
     gsap.fromTo(nextPanel.querySelectorAll('.eyebrow,.section-title,.display,.hero-name'),{y:26,opacity:0},{y:0,opacity:1,stagger:.09,duration:.7,delay:.1,overwrite:true});
   }
