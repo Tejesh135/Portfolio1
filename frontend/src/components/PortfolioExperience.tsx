@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { gsap } from "gsap";
 
 export function PortfolioExperience() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -42,11 +43,45 @@ export function PortfolioExperience() {
     
 const intro=byId('intro'),site=byId('site'),track=byId('track'),panels=[...qsa('.panel')],nav=[...qsa('.nav-btn[data-go]')];let current=0,entered=false,introTimers: number[]=[],introStarted=false,navigationLocked=false,navigationReleaseTimer:number|null=null;
 const introStages=[...qsa('.intro-stage')];
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let portalAnimation: gsap.core.Timeline | null=null;
+let chapterAnimation: gsap.core.Tween | null=null;
+const chapterSlugs=['identity','evolution','capabilities','exhibition','milestones','network','next-beginning'];
 function clearIntroTimers(){introTimers.forEach(clearTimeout);introTimers=[];}
 function showIntroStage(index: number){introStages.forEach((stage,n)=>stage.classList.toggle('active',n===index));byId<HTMLElement>('introProgress').style.width=`${((index+1)/3)*100}%`;}
-function enter(){if(entered)return;entered=true;clearIntroTimers();intro.classList.add('off');site.classList.add('ready');later(()=>intro.classList.add('hidden'),1450)}
-function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),1550));introTimers.push(later(()=>showIntroStage(2),3650));introTimers.push(later(()=>{if(!entered)enter()},5900));}
-listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
+function enter(){
+  if(entered)return;
+  entered=true;clearIntroTimers();site.classList.add('ready');
+  if(reduceMotion.matches){intro.classList.add('off','hidden');return;}
+  intro.classList.add('portal-active');
+  const tv=qs<HTMLElement>('.welcome-tv'),screen=qs<HTMLElement>('.welcome-tv .tv-screen');
+  portalAnimation=gsap.timeline({onComplete:()=>{intro.classList.add('off','hidden');intro.classList.remove('portal-active');gsap.set([tv,screen],{clearProps:'transform,opacity'});}});
+  portalAnimation.to(tv,{scale:1.65,duration:.8,ease:'power3.inOut'},0)
+    .to(screen,{scale:2.6,borderRadius:'0%',duration:.85,ease:'power3.inOut'},.2)
+    .to(intro,{opacity:0,duration:.45,ease:'power2.out'},.65);
+}
+function startIntro(){
+ if(introStarted||entered)return;
+ if(reduceMotion.matches){enter();return;}
+ introStarted=true;showIntroStage(0);
+ introTimers.push(later(()=>showIntroStage(1),650));
+ introTimers.push(later(()=>showIntroStage(2),1550));
+ introTimers.push(later(()=>enter(),3250));
+}
+listen(byId('enterBtn'),'click',enter);
+listen(byId('skipBtn'),'click',()=>{portalAnimation?.kill();gsap.set(intro,{clearProps:'opacity'});entered=true;clearIntroTimers();intro.classList.add('off','hidden');site.classList.add('ready')});
+const hashIndex=chapterSlugs.indexOf(location.hash.replace('#',''));
+if(hashIndex>=0){
+  entered=true;current=hashIndex;intro.classList.add('off','hidden');site.classList.add('ready');
+  track.style.transform=`translate3d(-${hashIndex*100}vw,0,0)`;
+  panels.forEach((panel,i)=>{panel.classList.toggle('active',i===hashIndex);panel.setAttribute('aria-hidden',String(i!==hashIndex));});
+  nav.forEach((b,i)=>b.classList.toggle('active',i===hashIndex));
+  byId<HTMLElement>('counter').textContent=`${String(hashIndex+1).padStart(2,'0')} / 07`;
+  byId<HTMLElement>('progressFill').style.width=`${((hashIndex+1)/7)*100}%`;
+  byId<HTMLElement>('sectionLabel').textContent=(panels[hashIndex].dataset.title??'').toUpperCase();
+  byId<HTMLButtonElement>('prevBtn').disabled=hashIndex===0;
+  byId<HTMLButtonElement>('nextBtn').disabled=hashIndex===6;
+}else startIntro();
 function go(i: number){
   const nextIndex=Math.max(0,Math.min(panels.length-1,i));
   if(nextIndex===current||navigationLocked)return;
@@ -61,7 +96,14 @@ function go(i: number){
   nextPanel.classList.remove('leaving-forward','leaving-backward','entering-forward','entering-backward');
   nextPanel.classList.add(`entering-${direction}`);
   current=nextIndex;
-  track.style.transform=`translate3d(${nextIndex*100}vw,0,0)`;
+  chapterAnimation?.kill();
+  if(reduceMotion.matches){track.style.transform=`translate3d(-${nextIndex*100}vw,0,0)`;}
+  else {
+    chapterAnimation=gsap.to(track,{x:`-${nextIndex*100}vw`,duration:.88,ease:'power3.inOut',overwrite:true});
+    gsap.fromTo(nextPanel,{rotationY:direction==='forward'?7:-7,scale:.965},{rotationY:0,scale:1,duration:.9,ease:'power3.out',overwrite:true});
+    gsap.fromTo(nextPanel.querySelectorAll('.eyebrow,.section-title,.display,.hero-name'),{y:26,opacity:0},{y:0,opacity:1,stagger:.09,duration:.7,delay:.1,overwrite:true});
+  }
+  history.replaceState(null,'',`#${chapterSlugs[nextIndex]}`);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     nextPanel.classList.add('active');
     nextPanel.classList.remove(`entering-${direction}`);
@@ -71,7 +113,7 @@ function go(i: number){
     navigationReleaseTimer=null;
     oldPanel.classList.remove('leaving-forward','leaving-backward');
     panels.forEach((panel,index)=>panel.setAttribute('aria-hidden',String(index!==nextIndex)));
-  },980);
+  },reduceMotion.matches?0:980);
   panels.forEach((panel,index)=>{
     if(index!==previous&&index!==nextIndex){
       panel.classList.remove('active','leaving-forward','leaving-backward','entering-forward','entering-backward');
@@ -274,9 +316,8 @@ function selectProject(key: string){
   const feature=byId('projectFeature');
   feature.setAttribute('data-watermark',p.watermark ?? p.title.toUpperCase());
   const highlights=p.highlights ?? p.details.slice(0,3).map((detail,index)=>({value:String(index+1).padStart(2,'0'),label:detail}));
-  feature.innerHTML=`<div class="feature-top"><span class="feature-number">${String(projectIndex+1).padStart(2,'0')}</span><span class="feature-kicker">${p.n.split('/')[1].trim()}</span></div><h3>${p.title}</h3><p>${p.intro}</p><div class="metric-row">${highlights.slice(0,3).map(highlight=>`<div class="metric"><b>${highlight.value}</b><small>${highlight.label}</small></div>`).join('')}</div><button class="detail-link" data-open="${key}">Open engineering case study ↗</button>`;
-  const detailButton=qs<HTMLButtonElement>('#projectFeature [data-open]');
-  listen(detailButton,'click',()=>showProjectDetails(key));
+  feature.innerHTML=`<div class="feature-top"><span class="feature-number">${String(projectIndex+1).padStart(2,'0')}</span><span class="feature-kicker">${p.n.split('/')[1].trim()}</span></div><h3>${p.title}</h3><p>${p.intro}</p><div class="metric-row">${highlights.slice(0,3).map(highlight=>`<div class="metric"><b>${highlight.value}</b><small>${highlight.label}</small></div>`).join('')}</div><a class="detail-link" href="/exhibits/${key}">Explore full engineering record ↗</a>`;
+  // Each selected exhibit now links to its own durable, shareable case-study URL.
 }
 qsa('.project-row').forEach(button=>listen(button,'click',()=>{
   const key=button.dataset.project;
@@ -292,12 +333,13 @@ qsa('[data-cert]').forEach(button=>listen(button,'click',()=>{
     : `<div class="credential-proof credential-proof-badge"><img src="${credential.badge}" alt="${credential.title} badge" loading="eager" /><div><strong>Badge image available</strong><p>A separate certificate scan is not currently stored in this repository. The original badge asset is shown instead.</p></div></div>`;
   openModal(`CREDENTIAL ARCHIVE · ${credential.year}`,credential.title,`<div class="credential-modal-head"><img class="credential-modal-badge" src="${credential.badge}" alt="${credential.issuer} badge" /><div><span class="credential-issuer">${credential.issuer}</span><span class="credential-year">ISSUED / ${credential.year}</span></div></div><h3>Credential overview</h3><p>${credential.description}</p>${proof}`);
 }));
-byId('replayBtn').onclick=()=>{entered=false;introStarted=false;clearIntroTimers();site.classList.remove('ready');intro.classList.remove('hidden','off');showIntroStage(0);startIntro()};
+byId('replayBtn').onclick=()=>{portalAnimation?.kill();gsap.set(intro,{clearProps:'opacity'});entered=false;introStarted=false;clearIntroTimers();site.classList.remove('ready');intro.classList.remove('hidden','off','portal-active');showIntroStage(0);startIntro()};
 listen<SubmitEvent>(byId('contactForm'),'submit',e=>{e.preventDefault();const f=e.currentTarget as HTMLFormElement;const name=(f.elements.namedItem('name') as HTMLInputElement).value.trim(),email=(f.elements.namedItem('email') as HTMLInputElement).value.trim(),reason=(f.elements.namedItem('reason') as HTMLSelectElement).value,msg=(f.elements.namedItem('message') as HTMLTextAreaElement).value.trim();if(!name||!email||!msg){byId('formStatus').textContent='Please complete the required fields.';return}let subject=encodeURIComponent(`Portfolio contact: ${reason}`);let body=encodeURIComponent(`Name: ${name}\nEmail: ${email}\nReason: ${reason}\n\n${msg}`);byId('formStatus').textContent='Your email app should open with the message pre-filled. Nothing is stored on this demo site.';window.location.href=`mailto:poolatejesh2006@gmail.com?subject=${subject}&body=${body}`});
 panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButtonElement>('prevBtn').disabled=true;byId<HTMLButtonElement>('nextBtn').disabled=false;
 
 
     return () => {
+      portalAnimation?.kill();chapterAnimation?.kill();
       cleanups.forEach((cleanup) => cleanup());
       activeTimers.forEach((id) => window.clearTimeout(id));
       activeTimers.clear();
@@ -354,19 +396,19 @@ panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButt
   <main className="viewport" id="viewport" aria-label="Horizontal portfolio journey">
     <div className="track" id="track">
       
-      <section className="panel active" data-title="Introduction"><div className="panel-inner hero-grid">
+      <section className="panel active" id="identity" data-title="Identity"><div className="panel-inner hero-grid">
         <div><div className="eyebrow">01 / THE SIGNAL IS LIVE</div><h1 className="hero-name"><span>POOLA</span><span>TEJESH</span></h1><div className="roleline">AI/ML ENGINEER &nbsp;|&nbsp; GENERATIVE AI &nbsp;|&nbsp; AI SYSTEMS</div><p className="hero-quote">I build intelligent systems that move beyond notebooks and become useful, reliable products.</p><p className="bodycopy">Curious by nature. Engineering-minded by choice. I care about what happens after a model works: retrieval quality, security, performance, and the experience of the person using it.</p><div className="actions"><button className="btn" data-next="1">Explore my journey ↗</button><button className="btn alt" data-open="introStory">Why I chose AI</button><a className="btn alt" href="/Tejesh_Poola_AI_ENGG.pdf" target="_blank" rel="noreferrer">View résumé ↗</a></div></div>
-        <div className="hero-art" aria-label="Abstract AI system illustration"><div className="orbital"></div><div className="orbital o2"></div><div className="ai-core"><strong>AI</strong></div><div className="float-card fc1"><b>RAG</b>Grounded answers</div><div className="float-card fc2"><b>ML</b>Learning from data</div><div className="float-card fc3"><b>LLMs</b>Adaptable intelligence</div><div className="float-card fc4"><b>Cloud</b>Built to ship</div><i className="orbit-node on1"></i><i className="orbit-node on2"></i></div>
+        <div className="hero-art neural-exhibit" aria-label="Neural systems illustration with ML, RAG, language models and cloud concepts"><div className="orbital"></div><div className="orbital o2"></div><div className="ai-core"><strong>AI</strong><span className="core-center-dot" aria-hidden="true"></span></div><div className="float-card fc1"><b>RAG</b>Grounded answers</div><div className="float-card fc2"><b>ML</b>Learning from data</div><div className="float-card fc3"><b>LLMs</b>Adaptable intelligence</div><div className="float-card fc4"><b>Cloud</b>Built to ship</div><i className="orbit-node on1"></i><i className="orbit-node on2"></i></div>
       </div></section>
       
-      <section className="panel" data-title="My Journey"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">02 / THE PERSON BEHIND THE SYSTEMS</div><h2 className="section-title">Not a straight line.<br /><em>A constant build.</em></h2></div><div className="mono">Past → Present → Next</div></div><div className="story-layout"><div className="timeline">
+      <section className="panel" id="evolution" data-title="Evolution"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">02 / THE PERSON BEHIND THE SYSTEMS</div><h2 className="section-title">Not a straight line.<br /><em>A constant build.</em></h2></div><div className="mono">Past → Present → Next</div></div><div className="story-layout"><div className="timeline">
         <div className="time-item"><h3>Where I started</h3><p>Computer Science and Data Science gave me a foundation in programming, data and analytical problem-solving. That foundation led me toward machine learning and intelligent applications.</p></div>
         <div className="time-item"><h3>What I explored</h3><p>From classification and NLP to retrieval-augmented generation, fine-tuning and full-stack applications, I kept moving from isolated experiments toward complete systems.</p></div>
         <div className="time-item"><h3>What I do now</h3><p>As a Data Scientist and AI Intern at Rubixe AI Solutions, I work with Python, SQL, machine learning models, dashboards, debugging and data-quality workflows.</p></div>
         <div className="time-item"><h3>Where I am heading</h3><p>My next goal is to become a strong AI Engineer who can architect secure, production-grade AI products and multi-agent systems. In the years ahead, I want to grow into an AI Product Manager who connects technical possibility with real user and business needs.</p></div>
       </div><div className="story-note"><div className="story-author"><img src="/Tejesh_P.png" alt="Poola Tejesh" loading="eager" /><div><span className="mono">THE ENGINEER BEHIND THE SYSTEMS</span><strong>Poola Tejesh</strong></div></div><div className="mono">MY ENGINEERING BELIEF</div><p className="quote">“AI should not just exist in notebooks. It should be engineered into reliable, secure and useful products.”</p><p className="bodycopy">I chose this field because it sits at the intersection of curiosity and practical problem-solving. I enjoy understanding how a system works, finding where it breaks, and making it better.</p><div className="stats"><div className="stat"><b>7.74</b><small>CGPA / 10</small></div><div className="stat"><b>2026</b><small>B.Tech graduate</small></div><div className="stat"><b>Hyderabad</b><small>Based in India</small></div></div><div className="future-vision"><div><span className="vision-label">LONG-TERM TARGET</span><strong>AI Product Manager</strong><p>Shape product vision, understand users, guide AI product strategy and work across engineering, design and business teams.</p></div><div><span className="vision-label">THE LEADER I WANT TO BE</span><strong>A dependable team leader</strong><p>Lead with empathy, communicate clearly, take ownership, mentor others and create a workspace where people can do their best work.</p></div></div></div></div></div></section>
       
-      <section className="panel" data-title="Skills"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">03 / TOOLS WITH A PURPOSE</div><h2 className="section-title">What I use.<br /><em>And why.</em></h2></div><div className="mono">Strength is applied, not claimed.</div></div><div className="skill-grid">
+      <section className="panel" id="capabilities" data-title="Capabilities"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">03 / TOOLS WITH A PURPOSE</div><h2 className="section-title">What I use.<br /><em>And why.</em></h2></div><div className="mono">Strength is applied, not claimed.</div></div><div className="skill-grid">
         <article className="skill-card"><div className="n">01 / INTELLIGENCE</div><h3>AI & Machine Learning</h3><p>To turn patterns in data into useful predictions and decisions. My core model-building toolkit.</p><div className="tags"><span className="tag">Python</span><span className="tag">PyTorch</span><span className="tag">Scikit-learn</span><span className="tag">Transformers</span><span className="tag">BERT</span></div></article>
         <article className="skill-card"><div className="n">02 / GENERATIVE</div><h3>LLMs & RAG</h3><p>To build grounded knowledge systems, improve retrieval and adapt language models efficiently.</p><div className="tags"><span className="tag">RAG</span><span className="tag">LangChain</span><span className="tag">FAISS</span><span className="tag">LoRA</span><span className="tag">PEFT</span></div></article>
         <article className="skill-card"><div className="n">03 / APPLICATIONS</div><h3>Backend & Web</h3><p>To turn AI capability into accessible products, APIs and secure user experiences.</p><div className="tags"><span className="tag">FastAPI</span><span className="tag">React</span><span className="tag">Node.js</span><span className="tag">REST</span><span className="tag">JWT</span></div></article>
@@ -375,15 +417,15 @@ panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButt
         <article className="skill-card"><div className="n">06 / INSIGHT</div><h3>Analytics & Visuals</h3><p>To communicate patterns and help stakeholders make decisions with clear, useful reporting.</p><div className="tags"><span className="tag">Power BI</span><span className="tag">Tableau</span><span className="tag">Excel</span><span className="tag">Matplotlib</span></div></article>
       </div></div></section>
       
-      <section className="panel" data-title="Projects"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">04 / PROOF OF WORK</div><h2 className="section-title">Ideas become<br /><em>systems.</em></h2></div><div className="mono">Select a project to inspect</div></div><div className="project-layout"><div className="project-list" id="projectList">
+      <section className="panel" id="exhibition" data-title="Engineering Exhibition"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">04 / PROOF OF WORK</div><h2 className="section-title">Ideas become<br /><em>systems.</em></h2></div><div className="mono">Select a project to inspect</div></div><div className="project-layout"><div className="project-list" id="projectList">
         <button className="project-row selected" data-project="synapse"><span><small>01 / FLAGSHIP</small><strong>SYNAPSE</strong></span><span className="arrow">↗</span></button>
         <button className="project-row" data-project="agents"><span><small>02 / MULTI-AGENT</small><strong>28-Agent Organisation</strong></span><span className="arrow">↗</span></button>
         <button className="project-row" data-project="neuralretail"><span><small>03 / APPLIED ML</small><strong>NeuralRetail Recommendation Engine</strong></span><span className="arrow">↗</span></button>
         <button className="project-row" data-project="task"><span><small>04 / FULL-STACK</small><strong>Team Task Manager</strong></span><span className="arrow">↗</span></button>
         <button className="project-row" data-project="bert"><span><small>05 / NLP</small><strong>BERT Sentiment</strong></span><span className="arrow">↗</span></button>
-      </div><div className="project-feature" id="projectFeature" data-watermark="SYNAPSE"><div className="feature-top"><span className="feature-number">01</span><span className="feature-kicker">ENTERPRISE AI / RAG</span></div><h3>SYNAPSE</h3><p>An enterprise knowledge platform designed to retrieve relevant evidence, respect access permissions and generate grounded responses.</p><div className="metric-row"><div className="metric"><b>9,760</b><small>Indexed chunks</small></div><div className="metric"><b>142 ms</b><small>End-to-end latency</small></div><div className="metric"><b>60%</b><small>GPU memory reduction</small></div></div><button className="detail-link" data-open="synapse">Open engineering case study ↗</button></div></div></div></section>
+      </div><div className="project-feature" id="projectFeature" data-watermark="SYNAPSE"><div className="feature-top"><span className="feature-number">01</span><span className="feature-kicker">ENTERPRISE AI / RAG</span></div><h3>SYNAPSE</h3><p>An enterprise knowledge platform designed to retrieve relevant evidence, respect access permissions and generate grounded responses.</p><div className="metric-row"><div className="metric"><b>9,760</b><small>Indexed chunks</small></div><div className="metric"><b>142 ms</b><small>End-to-end latency</small></div><div className="metric"><b>60%</b><small>GPU memory reduction</small></div></div><a className="detail-link" href="/exhibits/synapse">Explore full engineering record ↗</a></div></div></div></section>
       
-      <section className="panel" data-title="Certifications"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">05 / THE LEARNING NEVER STOPS</div><h2 className="section-title">Credentials are<br /><em>milestones.</em></h2></div><div className="mono">Nine credentials · Select to view the record</div></div>
+      <section className="panel" id="milestones" data-title="Milestones"><div className="panel-inner"><div className="section-head"><div><div className="eyebrow">05 / THE LEARNING NEVER STOPS</div><h2 className="section-title">Credentials are<br /><em>milestones.</em></h2></div><div className="mono">Nine credentials · Select to view the record</div></div>
       <div className="cert-grid">
         <button className="cert" data-cert="awsml"><span className="cert-badge"><img src="/badges/aws-certified-machine-learning-engineer-associate.png" alt="AWS Machine Learning Engineer badge" loading="lazy" /></span><span className="issuer">Amazon Web Services · 2025</span><strong>AWS Certified Machine Learning Engineer – Associate</strong><small>Certificate scan on file · View credential ↗</small></button>
         <button className="cert" data-cert="awsaip"><span className="cert-badge"><img src="/badges/aws-certified-ai-practitioner.png" alt="AWS AI Practitioner badge" loading="lazy" /></span><span className="issuer">Amazon Web Services · 2025</span><strong>AWS Certified AI Practitioner</strong><small>Certificate scan on file · View credential ↗</small></button>
@@ -398,9 +440,9 @@ panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButt
       <aside className="credential-learning"><span className="status">IN PROGRESS</span><div><strong>DP-800 preparation</strong><p>SQL AI Engineer learning goal · Planned exam date: 31 December 2026. This is shown separately and is not counted as an earned credential.</p></div></aside>
       <p className="footer-note">The badge and certificate images shown here are the original assets stored in this GitHub repository. Pearson has a badge image but no separate certificate scan in the repository.</p></div></section>
       
-      <section className="panel" data-title="Social Presence"><div className="panel-inner social-layout"><div><div className="eyebrow">06 / FIND ME AROUND THE WEB</div><h2 className="section-title">Stay in the<br /><em>conversation.</em></h2><p className="bodycopy">I share my work, experiments and professional journey across these spaces. Connect, explore the code, or start a conversation.</p><div className="mono" style={{"marginTop":"25px"}}>HYDERABAD, INDIA · OPEN TO MEANINGFUL CONNECTIONS</div></div><div className="social-cards"><a className="social-card" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer"><b>in</b><span>LinkedIn · Professional network</span><div className="arrow">↗</div></a><a className="social-card" href="https://github.com/Tejesh135" target="_blank" rel="noreferrer"><b>⌘</b><span>GitHub · Code & experiments</span><div className="arrow">↗</div></a><a className="social-card" href="mailto:poolatejesh2006@gmail.com"><b>@</b><span>Email · Direct contact</span><div className="arrow">↗</div></a><a className="social-card" href="https://portfolio1-tywd.vercel.app/" target="_blank" rel="noreferrer"><b>PT.</b><span>Current portfolio</span><div className="arrow">↗</div></a></div></div></section>
+      <section className="panel" id="network" data-title="Network"><div className="panel-inner social-layout"><div><div className="eyebrow">06 / FIND ME AROUND THE WEB</div><h2 className="section-title">Stay in the<br /><em>conversation.</em></h2><p className="bodycopy">I share my work, experiments and professional journey across these spaces. Connect, explore the code, or start a conversation.</p><div className="mono" style={{"marginTop":"25px"}}>HYDERABAD, INDIA · OPEN TO MEANINGFUL CONNECTIONS</div></div><div className="social-cards"><a className="social-card" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer"><b>in</b><span>LinkedIn · Professional network</span><div className="arrow">↗</div></a><a className="social-card" href="https://github.com/Tejesh135" target="_blank" rel="noreferrer"><b>⌘</b><span>GitHub · Code & experiments</span><div className="arrow">↗</div></a><a className="social-card" href="mailto:poolatejesh2006@gmail.com"><b>@</b><span>Email · Direct contact</span><div className="arrow">↗</div></a><a className="social-card" href="https://portfolio1-tywd.vercel.app/" target="_blank" rel="noreferrer"><b>PT.</b><span>Current portfolio</span><div className="arrow">↗</div></a></div></div></section>
       
-      <section className="panel" data-title="Connect"><div className="panel-inner contact-layout"><div><div className="eyebrow">07 / THE NEXT THING STARTS HERE</div><h2 className="display" style={{"fontSize":"clamp(48px,7vw,96px)"}}>GOOD IDEAS<br />START WITH<br /><em>A CONVERSATION.</em></h2><p className="lead">I'm interested in building meaningful technology with people who enjoy solving difficult problems.</p><p className="bodycopy">AI/ML Engineering · Generative AI · LLM Systems · Technical Collaboration · Open Source</p><div className="actions"><a className="btn" href="mailto:poolatejesh2006@gmail.com">Email me ↗</a><a className="btn alt" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer">Connect on LinkedIn</a><a className="btn alt" href="/booking">Schedule a conversation ↗</a><a className="btn alt" href="/interview">Try the AI interview ↗</a></div><p className="footer-note">poolatejesh2006@gmail.com · Hyderabad, India</p></div><form className="contact-card" id="contactForm"><div className="mono" style={{"marginBottom":"18px"}}>SEND A NOTE · OPENS YOUR EMAIL APP</div><div className="field"><label htmlFor="name">Your name</label><input id="name" name="name" placeholder="Name" required /></div><div className="field"><label htmlFor="email">Your email</label><input id="email" name="email" type="email" placeholder="you@example.com" required /></div><div className="field"><label htmlFor="reason">Reason for reaching out</label><select id="reason" name="reason"><option>AI/ML Engineering opportunity</option><option>Generative AI collaboration</option><option>Technical discussion</option><option>Open-source / research</option><option>Other</option></select></div><div className="field"><label htmlFor="message">Your message</label><textarea id="message" name="message" placeholder="Tell me what you have in mind..." required></textarea></div><button className="btn" type="submit">Prepare email ↗</button><p className="footer-note" id="formStatus">This prototype uses an email fallback; no information is stored or sent to a server.</p></form></div></section>
+      <section className="panel" id="next-beginning" data-title="Next Beginning"><div className="panel-inner contact-layout"><div><div className="eyebrow">07 / THE NEXT THING STARTS HERE</div><h2 className="display" style={{"fontSize":"clamp(48px,7vw,96px)"}}>GOOD IDEAS<br />START WITH<br /><em>A CONVERSATION.</em></h2><p className="lead">I'm interested in building meaningful technology with people who enjoy solving difficult problems.</p><p className="bodycopy">AI/ML Engineering · Generative AI · LLM Systems · Technical Collaboration · Open Source</p><div className="actions"><a className="btn" href="mailto:poolatejesh2006@gmail.com">Email me ↗</a><a className="btn alt" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer">Connect on LinkedIn</a><a className="btn alt" href="/booking">Schedule a conversation ↗</a><a className="btn alt" href="/interview">Try the AI interview ↗</a></div><p className="footer-note">poolatejesh2006@gmail.com · Hyderabad, India</p></div><form className="contact-card" id="contactForm"><div className="mono" style={{"marginBottom":"18px"}}>SEND A NOTE · OPENS YOUR EMAIL APP</div><div className="field"><label htmlFor="name">Your name</label><input id="name" name="name" placeholder="Name" required /></div><div className="field"><label htmlFor="email">Your email</label><input id="email" name="email" type="email" placeholder="you@example.com" required /></div><div className="field"><label htmlFor="reason">Reason for reaching out</label><select id="reason" name="reason"><option>AI/ML Engineering opportunity</option><option>Generative AI collaboration</option><option>Technical discussion</option><option>Open-source / research</option><option>Other</option></select></div><div className="field"><label htmlFor="message">Your message</label><textarea id="message" name="message" placeholder="Tell me what you have in mind..." required></textarea></div><button className="btn" type="submit">Prepare email ↗</button><p className="footer-note" id="formStatus">This prototype uses an email fallback; no information is stored or sent to a server.</p></form></div></section>
     </div>
   </main>
   <footer className="bottom-ui"><div className="progress-wrap"><span id="counter">01 / 07</span><div className="progress-track"><div className="progress-fill" id="progressFill"></div></div><span id="sectionLabel">INTRODUCTION</span></div><div className="controls"><button className="circle-btn" id="prevBtn" aria-label="Previous section">←</button><button className="circle-btn" id="nextBtn" aria-label="Next section">→</button></div></footer>
