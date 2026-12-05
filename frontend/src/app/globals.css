@@ -622,3 +622,41 @@ body.portfolio-v2-active .recruiter-widget-panel{
 .ptv2-root .track {
   flex-direction: row-reverse;
 }
+
+
+/* Motion-only enhancement: no layout, assets, content or track direction changes. */
+@media (prefers-reduced-motion: no-preference) {
+ .ptv2-root .panel.active .hero-name span,
+ .ptv2-root .panel.active .section-title,
+ .ptv2-root .panel.active .display {
+   animation: pt-motion-heading 760ms cubic-bezier(.2,.75,.25,1) both;
+ }
+ .ptv2-root .panel.active .hero-name span:nth-child(2) { animation-delay: 90ms; }
+ .ptv2-root .panel.active .timeline > *,
+ .ptv2-root .panel.active .skill-card,
+ .ptv2-root .panel.active .cert,
+ .ptv2-root .panel.active .social-card {
+   animation: pt-motion-reveal 620ms cubic-bezier(.2,.75,.25,1) both;
+ }
+ .ptv2-root .panel.active :is(.timeline > *, .skill-card, .cert, .social-card):nth-child(2) { animation-delay: 65ms; }
+ .ptv2-root .panel.active :is(.timeline > *, .skill-card, .cert, .social-card):nth-child(3) { animation-delay: 130ms; }
+ .ptv2-root .panel.active :is(.timeline > *, .skill-card, .cert, .social-card):nth-child(4) { animation-delay: 195ms; }
+ .ptv2-root .panel.active :is(.timeline > *, .skill-card, .cert, .social-card):nth-child(n+5) { animation-delay: 250ms; }
+ .ptv2-root .panel.active .project-feature { animation: pt-motion-reveal 720ms cubic-bezier(.2,.75,.25,1) both; }
+ .ptv2-root .panel.active .contact-layout > * { animation: pt-motion-reveal 850ms cubic-bezier(.2,.75,.25,1) both; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+ .ptv2-root :is(.skill-card,.cert,.social-card,.float-card) { transition: transform 350ms cubic-bezier(.2,.75,.25,1), box-shadow 350ms ease; }
+ .ptv2-root .skill-card:hover { transform: perspective(900px) rotateX(3deg) rotateY(-4deg) translateY(-4px); }
+ .ptv2-root .cert:hover { transform: perspective(900px) rotateY(7deg) translateY(-4px); }
+ .ptv2-root .social-card:hover { transform: translateX(5px); }
+ .ptv2-root .float-card:hover { transform: perspective(800px) translateZ(22px) translateY(-4px); }
+}
+@keyframes pt-motion-heading {
+ from { opacity:.65; translate:0 16px; clip-path:inset(0 0 12% 0); }
+ to { opacity:1; translate:0 0; clip-path:inset(0); }
+}
+@keyframes pt-motion-reveal {
+ from { opacity:.65; translate:0 12px; }
+ to { opacity:1; translate:0 0; }
+}
