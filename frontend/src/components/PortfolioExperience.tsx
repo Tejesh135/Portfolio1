@@ -368,6 +368,7 @@ function openModal(meta:string,title:string,html:string){
  byId('modalMeta').textContent=meta;byId('modalTitle').textContent=title;byId('modalBody').innerHTML=html;
  byId('modal').classList.add('show');site.inert=true;
  byId('modalClose').focus({preventScroll:true});
+ later(()=>{if(byId('modal').classList.contains('show'))byId('modalClose').focus({preventScroll:true});},320);
 }
 function closeModal(){
  if(!byId('modal').classList.contains('show'))return;

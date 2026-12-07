@@ -24,3 +24,5 @@ Mobile checks use Chrome emulation, not a physical phone. No 60fps guarantee or 
 The browser checks found and drove fixes for scroll anchoring, fractional-pixel end distance, mobile stale transforms and fixed controls, competing legacy chapter CSS, and interrupted smooth chapter-button navigation. Native continuous scrolling remains separate from direct chapter-button positioning.
 
 Additional regression pass: the full suite also passes at 1515 x 771 after correcting focus reveal to leave already-visible controls stationary. Signed-in Chrome testing against the Vercel preview exercised native wheel/PageDown, Ctrl+End and observed the exact final boundary. Hosted testing continues on the final pushed revision.
+
+Final dialog keyboard verification: focus lands on Close after the opening transition; Shift+Tab cycles to the last dialog link, Tab cycles back to Close, and Escape closes and returns focus to the case-study control. Native touch swipe emulation also passed at 390 x 844.
