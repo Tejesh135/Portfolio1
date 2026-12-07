@@ -252,6 +252,8 @@ listen<FocusEvent>(track,'focusin',event=>{
  const target=event.target as HTMLElement;
  const index=panels.findIndex(p=>p.contains(target));
  if(index<0)return;
+ const bounds=target.getBoundingClientRect(),view=vp.getBoundingClientRect();
+ if(bounds.left>=view.left&&bounds.right<=view.right&&bounds.top>=view.top&&bounds.bottom<=view.bottom)return;
  const inner=panels[index].firstElementChild as HTMLElement;
  const local=target.getBoundingClientRect().top-inner.getBoundingClientRect().top;
  const read=clamp(local-vp.clientHeight*.4,0,segments[index].read);
