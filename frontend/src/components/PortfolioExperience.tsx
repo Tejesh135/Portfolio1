@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 export function PortfolioExperience() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -26,7 +27,7 @@ export function PortfolioExperience() {
     const motionTweens: gsap.core.Tween[] = [];
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const allow3D = () => !reduceMotion.matches && finePointer.matches;
+    const allow3D = () => !reduceMotion.matches && finePointer.matches && window.innerWidth > 900;
     const tiltTargets = () => Array.from(root.querySelectorAll<HTMLElement>(
       '.story-note, .skill-card, .project-feature, .cert, .social-card'
     ));
@@ -38,8 +39,7 @@ export function PortfolioExperience() {
       });
     };
     const registerTilt = (element: HTMLElement) => {
-      const factor = element.classList.contains('ai-core') ? 18 :
-        element.classList.contains('project-feature') ? 11 : 7;
+      const factor = 3;
       const move = (event: PointerEvent) => {
         if (!allow3D() || event.pointerType === 'touch') return;
         const rect = element.getBoundingClientRect();
@@ -66,14 +66,13 @@ export function PortfolioExperience() {
     // move along elliptical orbits. No image/canvas replacements are used.
     const hero = root.querySelector<HTMLElement>('.hero-art');
     let orbitFrame = 0;
-    let orbitLast = 0;
     let orbitElapsed = 0;
     let orbitFrozen = false;
     if (hero) {
       const sun = hero.querySelector<HTMLElement>('.ai-core');
       const planets = Array.from(hero.querySelectorAll<HTMLElement>('.float-card'));
-      const orbitOffsets = [3.8, 0.5, 2.35, 5.35];
-      const planetSpeeds = [.19, .15, .17, .13];
+      const orbitOffsets = [0, 1, 2, 3].map(index => 3.8 + index * Math.PI / 2);
+      const planetSpeed = .15;
       let targetX = 0;
       let targetY = 0;
       const onHeroMove = (event: PointerEvent) => {
@@ -82,7 +81,7 @@ export function PortfolioExperience() {
         targetX = (event.clientX - rect.left) / rect.width - .5;
         targetY = (event.clientY - rect.top) / rect.height - .5;
         if(sun) gsap.to(sun, {
-          rotationY:targetX*26,rotationX:-targetY*18,
+          rotationY:targetX*6,rotationX:-targetY*4,
           x:targetX*10,y:targetY*10,
           duration:.65,ease:'power2.out',overwrite:true
         });
@@ -94,16 +93,15 @@ export function PortfolioExperience() {
       };
       const tick = (now: number) => {
         orbitFrame = window.requestAnimationFrame(tick);
-        if(!entered || current !== 0 || document.hidden || reduceMotion.matches){
-          orbitLast=now;
-          if(reduceMotion.matches && !orbitFrozen){
+        if(!entered || current !== 0 || document.hidden || !allow3D()){
+          if(!allow3D() && !orbitFrozen){
             planets.forEach(p=>gsap.set(p,{clearProps:'transform,opacity'}));
+            if(sun)gsap.set(sun,{clearProps:'transform'});
             orbitFrozen=true;
           }
           return;
         }
         orbitFrozen=false;
-        orbitLast=now;
         if(now-orbitElapsed<24)return; // ~40fps, inexpensive DOM-only animation
         const time=now/1000;
         const width=hero.clientWidth;
@@ -111,7 +109,7 @@ export function PortfolioExperience() {
         const radiusX=Math.max(92,Math.min(width*.35,205));
         const radiusY=Math.max(74,Math.min(height*.34,142));
         planets.forEach((p,index)=>{
-          const angle=time*planetSpeeds[index]+orbitOffsets[index];
+          const angle=time*planetSpeed+orbitOffsets[index];
           const depth=Math.sin(angle);
           const x=Math.cos(angle)*radiusX;
           const y=depth*radiusY;
@@ -157,147 +155,121 @@ function clearIntroTimers(){introTimers.forEach(clearTimeout);introTimers=[];}
 function showIntroStage(index: number){introStages.forEach((stage,n)=>stage.classList.toggle('active',n===index));byId<HTMLElement>('introProgress').style.width=`${((index+1)/3)*100}%`;}
 function enter(){
  if(entered)return;
- entered=true;clearIntroTimers();site.classList.add('ready');
+ entered=true;clearIntroTimers();site.inert=false;site.classList.add('ready');
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const tv=intro.querySelector<HTMLElement>('.intro-stage.active .hero-tv');
- if(reduced||!tv||typeof tv.animate!=='function'){intro.classList.add('off','hidden');return;}
+ if(reduced||!tv||typeof tv.animate!=='function'){intro.classList.add('off','hidden');scheduleMeasure();return;}
+ scheduleMeasure();
  const animation=tv.animate([{scale:'1'},{scale:'2.8',offset:.75},{scale:'4.5'}],{duration:850,easing:'cubic-bezier(.65,0,.2,1)'});
  intro.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:850,fill:'forwards'});
  later(()=>{intro.classList.add('off','hidden');animation.cancel();intro.getAnimations().forEach(a=>a.cancel());},860);
 }
 function startIntro(){if(introStarted||entered)return;introStarted=true;showIntroStage(0);introTimers.push(later(()=>showIntroStage(1),650));introTimers.push(later(()=>showIntroStage(2),1550));introTimers.push(later(()=>{if(!entered)enter()},3150));}
+site.inert=true;
 listen(byId('enterBtn'),'click',enter);listen(byId('skipBtn'),'click',enter);startIntro();
-// One motion engine: frame-rate independent damping, no CSS transitions
-// fighting scroll input. Keep the original row-reversed chapter track.
+// Native document scrolling is the only input. No wheel/touch interception,
+// scroll proxy, nested chapter scrollers, snapping or animation damping.
+gsap.registerPlugin(ScrollTrigger);
 const vp=byId('viewport');
-let position=0, destination=0, animationFrame=0, lastFrame=0;
-let lastWheel=0, readingGesture=false, gestureChapter=-1;
-const maxChapter=panels.length-1;
+const desktop=window.matchMedia('(min-width: 901px) and (prefers-reduced-motion: no-preference)');
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
+type Segment={start:number;read:number;hold:number;travel:number};
+let segments:Segment[]=[],total=0,trigger:ScrollTrigger|null=null,refreshFrame=0;
 function syncChapter(index:number){
-  current=index;
-  panels.forEach((panel,i)=>{
-    panel.classList.toggle('active',i===index);
-    panel.inert=i!==index;
-    panel.setAttribute('aria-hidden',String(i!==index));
-  });
-  nav.forEach((button,i)=>{
-    button.classList.toggle('active',i===index);
-    if(i===index)button.setAttribute('aria-current','step');
-    else button.removeAttribute('aria-current');
-  });
-  byId<HTMLElement>('counter').textContent=`${String(index+1).padStart(2,'0')} / 07`;
-  byId<HTMLElement>('sectionLabel').textContent=panels[index].dataset.title??'';
-  byId<HTMLButtonElement>('prevBtn').disabled=index===0;
-  byId<HTMLButtonElement>('nextBtn').disabled=index===maxChapter;
+ current=index;
+ panels.forEach((panel,i)=>panel.classList.toggle('active',i===index));
+ nav.forEach((button,i)=>{
+  button.classList.toggle('active',i===index);
+  if(i===index)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');
+ });
+ byId('counter').textContent=`${String(index+1).padStart(2,'0')} / ${String(panels.length).padStart(2,'0')}`;
+ byId('sectionLabel').textContent=panels[index].dataset.title??'';
+ byId<HTMLButtonElement>('prevBtn').disabled=index===0;
+ byId<HTMLButtonElement>('nextBtn').disabled=index===panels.length-1;
 }
-function renderPosition(){
-  // All visible chapters stay opaque. Only their actual geometry moves.
-  track.style.transform=`translate3d(${position*vp.clientWidth}px,0,0)`;
-  panels.forEach((panel,i)=>{
-    const offset=clamp(i-position,-1,1);
-    const depth=Math.abs(offset);
-    panel.style.transform=reduceMotion.matches?'none':
-      `perspective(1800px) rotateY(${offset*5}deg) translateZ(${-depth*28}px)`;
+function renderScroll(){
+ if(!desktop.matches){
+  const index=panels.reduce((best,p,i)=>p.getBoundingClientRect().top<=window.innerHeight*.45?i:best,0);
+  syncChapter(index);
+  byId('progressFill').style.width=`${(index+1)/panels.length*100}%`;
+  return;
+ }
+ const offset=clamp(-root!.getBoundingClientRect().top,0,total);
+ let position=0;
+ segments.forEach((segment,i)=>{
+  if(offset>=segment.start){
+   position=i+(segment.travel?clamp((offset-segment.start-segment.hold)/segment.travel,0,1):0);
+  }
+  const read=clamp(offset-segment.start,0,segment.read);
+  gsap.set(panels[i].firstElementChild,{y:-read});
+ });
+ gsap.set(track,{x:position*vp.clientWidth});
+ panels.forEach((panel,i)=>{
+  const distance=clamp(i-position,-1,1);
+  gsap.set(panel,{rotationY:distance*3,z:-Math.abs(distance)*18,transformPerspective:2200});
+ });
+ syncChapter(Math.round(position));
+ byId('progressFill').style.width=`${total?offset/total*100:100}%`;
+}
+function measure(){
+ trigger?.kill();trigger=null;
+ root!.classList.toggle('native-cinema',desktop.matches);
+ gsap.set([track,...panels,...panels.map(p=>p.firstElementChild)],{clearProps:'transform'});
+ if(desktop.matches){
+  let start=0;
+  segments=panels.map((panel,i)=>{
+   const read=Math.max(0,panel.scrollHeight-vp.clientHeight);
+   const hold=read+Math.max(220,vp.clientHeight*.35);
+   const travel=i===panels.length-1?0:Math.max(600,vp.clientWidth*.8);
+   const segment={start,read,hold,travel};start+=hold+travel;return segment;
   });
-  const nearest=Math.round(position);
-  if(nearest!==current)syncChapter(nearest);
-  byId<HTMLElement>('progressFill').style.width=`${(position+1)/panels.length*100}%`;
+  total=Math.ceil(start);
+  root!.style.height=`${total+window.innerHeight}px`;
+  trigger=ScrollTrigger.create({id:'portfolio-native',trigger:root,start:'top top',end:()=>`+=${total}`,onUpdate:renderScroll,onRefresh:renderScroll,invalidateOnRefresh:true});
+ }else{root!.style.removeProperty('height');segments=[];}
+ renderScroll();
 }
-function animate(now:number){
-  const dt=lastFrame?Math.min(40,now-lastFrame):16;
-  lastFrame=now;
-  const blend=reduceMotion.matches?1:1-Math.exp(-dt/75);
-  position+=(destination-position)*blend;
-  if(Math.abs(destination-position)<.0004)position=destination;
-  renderPosition();
-  if(position!==destination){animationFrame=requestAnimationFrame(animate);}
-  else{animationFrame=0;lastFrame=0;}
-}
-function schedule(){
-  if(!animationFrame)animationFrame=requestAnimationFrame(animate);
+function scheduleMeasure(){
+ cancelAnimationFrame(refreshFrame);
+ refreshFrame=requestAnimationFrame(()=>{measure();ScrollTrigger.refresh();});
 }
 function go(index:number){
-  destination=clamp(index,0,maxChapter);
-  readingGesture=false;gestureChapter=-1;schedule();
+ const i=clamp(index,0,panels.length-1);
+ const top=desktop.matches?window.scrollY+root!.getBoundingClientRect().top+(segments[i]?.start??0):window.scrollY+panels[i].getBoundingClientRect().top-120;
+ window.scrollTo({top,behavior:'instant'});
 }
-function canRead(panel:HTMLElement,delta:number){
-  return delta>0?panel.scrollTop+panel.clientHeight<panel.scrollHeight-2:panel.scrollTop>2;
-}
-function drive(delta:number){
-  if(!delta)return;
-  const direction=Math.sign(delta);
-  if(gestureChapter<0)gestureChapter=clamp(Math.round(destination),0,maxChapter);
-  const limit=clamp(gestureChapter+direction,0,maxChapter);
-  const span=Math.max(360,Math.min(900,vp.clientWidth*.72));
-  const min=Math.min(gestureChapter,limit),max=Math.max(gestureChapter,limit);
-  // Reversal first moves back toward the original chapter; no snapping.
-  if(direction>0&&destination<gestureChapter || direction<0&&destination>gestureChapter){
-    destination=clamp(destination+delta/span,Math.min(destination,gestureChapter),Math.max(destination,gestureChapter));
-  }else{
-    destination=clamp(destination+delta/span,min,max);
-  }
-  schedule();
-}
-track.classList.add('pt-fluid-track');
-syncChapter(0);renderPosition();
-listen(window,'resize',()=>renderPosition());
 nav.forEach(b=>listen(b,'click',()=>go(Number(b.dataset.go))));
-byId<HTMLButtonElement>('prevBtn').onclick=()=>go(current-1);
-byId<HTMLButtonElement>('nextBtn').onclick=()=>go(current+1);
+listen(byId('prevBtn'),'click',()=>go(current-1));
+listen(byId('nextBtn'),'click',()=>go(current+1));
 qsa('[data-next]').forEach(b=>listen(b,'click',()=>go(Number(b.dataset.next))));
-listen<KeyboardEvent>(window,'keydown',e=>{
-  if(byId('modal').classList.contains('show')){if(e.key==='Escape')closeModal();return;}
-  if(!entered)return;
-  const target=e.target as HTMLElement|null;
-  if(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(target.tagName)))return;
-  const direction=['ArrowRight','ArrowDown','PageDown'].includes(e.key)?1:['ArrowLeft','ArrowUp','PageUp'].includes(e.key)?-1:0;
-  if(!direction)return;
-  const vertical=['ArrowDown','ArrowUp','PageDown','PageUp'].includes(e.key);
-  e.preventDefault();
-  if(vertical&&Math.abs(position-current)<.01&&canRead(panels[current],direction)){
-    panels[current].scrollBy({top:direction*(e.key.startsWith('Page')?vp.clientHeight*.8:60),behavior:reduceMotion.matches?'auto':'smooth'});return;
-  }
-  go(current+direction);
+listen(window,'resize',scheduleMeasure);
+listen(desktop,'change',scheduleMeasure);
+listen(window,'scroll',()=>{if(!desktop.matches)renderScroll();},{passive:true});
+// Keep native PageUp/Down, arrows, Space, Home and End. Tab reveals actual
+// focused content in horizontal mode, including the lower part of long chapters.
+listen<FocusEvent>(track,'focusin',event=>{
+ if(!desktop.matches||byId('modal').classList.contains('show'))return;
+ const target=event.target as HTMLElement;
+ const index=panels.findIndex(p=>p.contains(target));
+ if(index<0)return;
+ const inner=panels[index].firstElementChild as HTMLElement;
+ const local=target.getBoundingClientRect().top-inner.getBoundingClientRect().top;
+ const read=clamp(local-vp.clientHeight*.4,0,segments[index].read);
+ window.scrollTo({top:window.scrollY+root!.getBoundingClientRect().top+segments[index].start+read,behavior:'instant'});
 });
-listen<WheelEvent>(vp,'wheel',e=>{
-  if(!entered||e.ctrlKey||byId('modal').classList.contains('show'))return;
-  if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
-  const now=performance.now();
-  if(now-lastWheel>160){readingGesture=false;gestureChapter=-1;}
-  lastWheel=now;
-  const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
-  const delta=(horizontal?e.deltaX:e.deltaY)*(e.deltaMode===1?16:e.deltaMode===2?vp.clientHeight:1);
-  const atChapter=Math.abs(position-current)<.01&&Math.abs(destination-current)<.01;
-  if(!horizontal&&atChapter&&canRead(panels[current],delta)){
-    readingGesture=true;return;
-  }
-  if(e.cancelable)e.preventDefault();
-  if(!readingGesture)drive(delta);
-},{passive:false});
-let touchX=0,touchY=0,touchAxis:'horizontal'|'vertical'|null=null,touchIgnored=false,touchReading=false;
-listen<TouchEvent>(vp,'touchstart',e=>{
-  touchIgnored=e.touches.length!==1||e.target instanceof Element&&Boolean(e.target.closest('a,button,input,textarea,select,label,[contenteditable="true"]'));
-  if(touchIgnored)return;
-  touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;touchAxis=null;
-  touchReading=false;gestureChapter=-1;readingGesture=false;
-},{passive:true});
-listen<TouchEvent>(vp,'touchmove',e=>{
-  if(touchIgnored||!entered||e.touches.length!==1)return;
-  const t=e.touches[0],dx=touchX-t.clientX,dy=touchY-t.clientY;
-  if(!touchAxis){
-    if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
-    touchAxis=Math.abs(dx)>Math.abs(dy)*1.15?'horizontal':'vertical';
-    touchReading=touchAxis==='vertical'&&Math.abs(position-current)<.01&&Math.abs(destination-current)<.01&&canRead(panels[current],dy);
-  }
-  touchX=t.clientX;touchY=t.clientY;
-  if(touchReading)return; // allow native touch momentum on long content
-  if(e.cancelable)e.preventDefault();
-  drive((touchAxis==='horizontal'?dx:dy)*1.35);
-},{passive:false});
-listen<TouchEvent>(vp,'touchend',()=>{touchAxis=null;touchReading=false;gestureChapter=-1;},{passive:true});
-listen<TouchEvent>(vp,'touchcancel',()=>{touchAxis=null;touchReading=false;gestureChapter=-1;},{passive:true});
-cleanups.push(()=>cancelAnimationFrame(animationFrame));
+listen<KeyboardEvent>(window,'keydown',event=>{
+ if(event.key==='Escape')closeModal();
+});
+const resizeObserver=new ResizeObserver(scheduleMeasure);
+panels.forEach(p=>resizeObserver.observe(p.firstElementChild!));
+document.fonts.ready.then(()=>{if(root!.isConnected)scheduleMeasure();});
+qsa<HTMLImageElement>('img').forEach(img=>listen(img,'load',scheduleMeasure));
+measure();
+cleanups.push(()=>{
+ cancelAnimationFrame(refreshFrame);resizeObserver.disconnect();trigger?.kill();
+ gsap.set([track,...panels,...panels.map(p=>p.firstElementChild)],{clearProps:'transform'});
+ root!.classList.remove('native-cinema');root!.style.removeProperty('height');
+});
 // Project details
 type ProjectDetail = { n:string; title:string; intro:string; problem:string; approach:string; stack:string; details:string[]; future:string; link?:string; linkLabel?:string; watermark?:string; highlights?:Array<{value:string;label:string}>; note:string };
 const projects: Record<string, ProjectDetail> = {
@@ -388,8 +360,27 @@ const certs: Record<string, Credential> = {
     certificate: null
   }
 };
-function openModal(meta: string, title: string, html: string){byId('modalMeta').textContent=meta;byId('modalTitle').textContent=title;byId('modalBody').innerHTML=html;byId('modal').classList.add('show');byId('modalClose').focus()}
-function closeModal(){byId('modal').classList.remove('show')};byId('modalClose').onclick=closeModal;listen<MouseEvent>(byId('modal'),'click',e=>{if((e.target as HTMLElement|null)?.id==='modal')closeModal()});
+let modalReturn:HTMLElement|null=null;
+function openModal(meta:string,title:string,html:string){
+ modalReturn=document.activeElement as HTMLElement;
+ byId('modalMeta').textContent=meta;byId('modalTitle').textContent=title;byId('modalBody').innerHTML=html;
+ byId('modal').classList.add('show');site.inert=true;
+ byId('modalClose').focus({preventScroll:true});
+}
+function closeModal(){
+ if(!byId('modal').classList.contains('show'))return;
+ byId('modal').classList.remove('show');site.inert=false;
+ modalReturn?.focus({preventScroll:true});
+}
+listen(byId('modalClose'),'click',closeModal);
+listen<MouseEvent>(byId('modal'),'click',e=>{if((e.target as HTMLElement|null)?.id==='modal')closeModal()});
+listen<KeyboardEvent>(byId('modal'),'keydown',e=>{
+ if(e.key!=='Tab')return;
+ const items=qsa<HTMLElement>('#modal button, #modal a[href], #modal input');
+ const first=items[0],last=items[items.length-1];
+ if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+ else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+});
 function showProjectDetails(key: string){
   const p=projects[key];
   if(!p)return;
@@ -419,8 +410,8 @@ function selectProject(key: string){
   if(!reduceMotion.matches) {
     // The selected original project panel comes into focus as a 3D coverflow card.
     motionTweens.push(gsap.fromTo(feature,
-      {rotationY:-16,rotationX:4,scale:.93,opacity:.72},
-      {rotationY:-4,rotationX:0,scale:1,opacity:1,duration:.7,
+      {rotationY:-5,rotationX:2,scale:.98,opacity:1},
+      {rotationY:0,rotationX:0,scale:1,opacity:1,duration:.7,
        ease:'power3.out',clearProps:'rotationY,rotationX,scale,opacity'}));
     const nodes = Array.from(feature.querySelectorAll<HTMLElement>('.feature-top,.project-feature h3,.project-feature p,.metric-row,.detail-link'));
     motionTweens.push(gsap.fromTo(nodes,{opacity:0,y:24,z:-40},{
@@ -444,9 +435,9 @@ qsa('[data-cert]').forEach(button=>listen(button,'click',()=>{
     : `<div class="credential-proof credential-proof-badge"><img src="${credential.badge}" alt="${credential.title} badge" loading="eager" /><div><strong>Badge image available</strong><p>A separate certificate scan is not currently stored in this repository. The original badge asset is shown instead.</p></div></div>`;
   openModal(`CREDENTIAL ARCHIVE · ${credential.year}`,credential.title,`<div class="credential-modal-head"><img class="credential-modal-badge" src="${credential.badge}" alt="${credential.issuer} badge" /><div><span class="credential-issuer">${credential.issuer}</span><span class="credential-year">ISSUED / ${credential.year}</span></div></div><h3>Credential overview</h3><p>${credential.description}</p>${proof}`);
 }));
-byId('replayBtn').onclick=()=>{entered=false;introStarted=false;clearIntroTimers();site.classList.remove('ready');intro.classList.remove('hidden','off');showIntroStage(0);startIntro()};
-listen<SubmitEvent>(byId('contactForm'),'submit',e=>{e.preventDefault();const f=e.currentTarget as HTMLFormElement;const name=(f.elements.namedItem('name') as HTMLInputElement).value.trim(),email=(f.elements.namedItem('email') as HTMLInputElement).value.trim(),reason=(f.elements.namedItem('reason') as HTMLSelectElement).value,msg=(f.elements.namedItem('message') as HTMLTextAreaElement).value.trim();if(!name||!email||!msg){byId('formStatus').textContent='Please complete the required fields.';return}let subject=encodeURIComponent(`Portfolio contact: ${reason}`);let body=encodeURIComponent(`Name: ${name}\nEmail: ${email}\nReason: ${reason}\n\n${msg}`);byId('formStatus').textContent='Your email app should open with the message pre-filled. Nothing is stored on this demo site.';window.location.href=`mailto:poolatejesh2006@gmail.com?subject=${subject}&body=${body}`});
-panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButtonElement>('prevBtn').disabled=true;byId<HTMLButtonElement>('nextBtn').disabled=false;
+byId('replayBtn').onclick=()=>{entered=false;introStarted=false;clearIntroTimers();site.inert=true;site.classList.remove('ready');intro.classList.remove('hidden','off');showIntroStage(0);startIntro()};
+listen<SubmitEvent>(byId('contactForm'),'submit',e=>{e.preventDefault();const f=e.currentTarget as HTMLFormElement;const name=(f.elements.namedItem('name') as HTMLInputElement).value.trim(),email=(f.elements.namedItem('email') as HTMLInputElement).value.trim(),reason=(f.elements.namedItem('reason') as HTMLSelectElement).value,msg=(f.elements.namedItem('message') as HTMLTextAreaElement).value.trim();if(!name||!email||!msg){byId('formStatus').textContent='Please complete the required fields.';return}const subject=encodeURIComponent(`Portfolio contact: ${reason}`);const body=encodeURIComponent(`Name: ${name}\nEmail: ${email}\nReason: ${reason}\n\n${msg}`);byId('formStatus').textContent='Your email app should open with the message pre-filled. Nothing is stored on this demo site.';window.location.href=`mailto:poolatejesh2006@gmail.com?subject=${subject}&body=${body}`});
+
 
 
     return () => {
@@ -552,7 +543,7 @@ panels.forEach((p,n)=>p.setAttribute('aria-hidden',String(n!==0)));byId<HTMLButt
       
       <section className="panel" data-title="Social Presence"><div className="panel-inner social-layout"><div><div className="eyebrow">06 / FIND ME AROUND THE WEB</div><h2 className="section-title">Stay in the<br /><em>conversation.</em></h2><p className="bodycopy">I share my work, experiments and professional journey across these spaces. Connect, explore the code, or start a conversation.</p><div className="mono" style={{"marginTop":"25px"}}>HYDERABAD, INDIA · OPEN TO MEANINGFUL CONNECTIONS</div></div><div className="social-cards"><a className="social-card" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer"><b>in</b><span>LinkedIn · Professional network</span><div className="arrow">↗</div></a><a className="social-card" href="https://github.com/Tejesh135" target="_blank" rel="noreferrer"><b>⌘</b><span>GitHub · Code & experiments</span><div className="arrow">↗</div></a><a className="social-card" href="mailto:poolatejesh2006@gmail.com"><b>@</b><span>Email · Direct contact</span><div className="arrow">↗</div></a><a className="social-card" href="https://portfolio1-tywd.vercel.app/" target="_blank" rel="noreferrer"><b>PT.</b><span>Current portfolio</span><div className="arrow">↗</div></a></div></div></section>
       
-      <section className="panel" data-title="Connect"><div className="panel-inner contact-layout"><div><div className="eyebrow">07 / THE NEXT THING STARTS HERE</div><h2 className="display" style={{"fontSize":"clamp(48px,7vw,96px)"}}>GOOD IDEAS<br />START WITH<br /><em>A CONVERSATION.</em></h2><p className="lead">I'm interested in building meaningful technology with people who enjoy solving difficult problems.</p><p className="bodycopy">AI/ML Engineering · Generative AI · LLM Systems · Technical Collaboration · Open Source</p><div className="actions"><a className="btn" href="mailto:poolatejesh2006@gmail.com">Email me ↗</a><a className="btn alt" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer">Connect on LinkedIn</a><a className="btn alt" href="/booking">Schedule a conversation ↗</a><a className="btn alt" href="/interview">Try the AI interview ↗</a></div><p className="footer-note">poolatejesh2006@gmail.com · Hyderabad, India</p></div><form className="contact-card" id="contactForm"><div className="mono" style={{"marginBottom":"18px"}}>SEND A NOTE · OPENS YOUR EMAIL APP</div><div className="field"><label htmlFor="name">Your name</label><input id="name" name="name" placeholder="Name" required /></div><div className="field"><label htmlFor="email">Your email</label><input id="email" name="email" type="email" placeholder="you@example.com" required /></div><div className="field"><label htmlFor="reason">Reason for reaching out</label><select id="reason" name="reason"><option>AI/ML Engineering opportunity</option><option>Generative AI collaboration</option><option>Technical discussion</option><option>Open-source / research</option><option>Other</option></select></div><div className="field"><label htmlFor="message">Your message</label><textarea id="message" name="message" placeholder="Tell me what you have in mind..." required></textarea></div><button className="btn" type="submit">Prepare email ↗</button><p className="footer-note" id="formStatus">This prototype uses an email fallback; no information is stored or sent to a server.</p></form></div></section>
+      <section className="panel" data-title="Connect"><div className="panel-inner contact-layout"><div><div className="eyebrow">07 / THE NEXT THING STARTS HERE</div><h2 className="display" style={{"fontSize":"clamp(48px,7vw,96px)"}}>GOOD IDEAS<br />START WITH<br /><em>A CONVERSATION.</em></h2><p className="lead">I&apos;m interested in building meaningful technology with people who enjoy solving difficult problems.</p><p className="bodycopy">AI/ML Engineering · Generative AI · LLM Systems · Technical Collaboration · Open Source</p><div className="actions"><a className="btn" href="mailto:poolatejesh2006@gmail.com">Email me ↗</a><a className="btn alt" href="https://www.linkedin.com/in/poola-tejesh/" target="_blank" rel="noreferrer">Connect on LinkedIn</a><a className="btn alt" href="/booking">Schedule a conversation ↗</a><a className="btn alt" href="/interview">Try the AI interview ↗</a></div><p className="footer-note">poolatejesh2006@gmail.com · Hyderabad, India</p></div><form className="contact-card" id="contactForm"><div className="mono" style={{"marginBottom":"18px"}}>SEND A NOTE · OPENS YOUR EMAIL APP</div><div className="field"><label htmlFor="name">Your name</label><input id="name" name="name" placeholder="Name" required /></div><div className="field"><label htmlFor="email">Your email</label><input id="email" name="email" type="email" placeholder="you@example.com" required /></div><div className="field"><label htmlFor="reason">Reason for reaching out</label><select id="reason" name="reason"><option>AI/ML Engineering opportunity</option><option>Generative AI collaboration</option><option>Technical discussion</option><option>Open-source / research</option><option>Other</option></select></div><div className="field"><label htmlFor="message">Your message</label><textarea id="message" name="message" placeholder="Tell me what you have in mind..." required></textarea></div><button className="btn" type="submit">Prepare email ↗</button><p className="footer-note" id="formStatus">This prototype uses an email fallback; no information is stored or sent to a server.</p></form></div></section>
     </div>
   </main>
   <footer className="bottom-ui"><div className="progress-wrap"><span id="counter">01 / 07</span><div className="progress-track"><div className="progress-fill" id="progressFill"></div></div><span id="sectionLabel">INTRODUCTION</span></div><div className="controls"><button className="circle-btn" id="prevBtn" aria-label="Previous section">←</button><button className="circle-btn" id="nextBtn" aria-label="Next section">→</button></div></footer>
